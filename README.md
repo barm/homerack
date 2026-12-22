@@ -38,3 +38,19 @@ The 1.5U ears are 4 mm thick with a 1 mm radius behind them, 220 mm wide in all,
 measured at 221 mm between the rails. Use washers, and screws about 1 mm longer than for the original.
 
 Load each Mac from above before mounting the shelf over it.
+
+## [network-mounts](network-mounts)
+
+1U mounts for an HDHomeRun Flex Duo and 8 UniFi Cat6A keystone couplers, as two separate panels or one
+combined. The separate patch panel puts one coupler directly in line with each port of the switch below it.
+
+![Preview](network-mounts/docs/preview.png)
+
+```bash
+cd network-mounts
+uv run --python 3.12 --with build123d network.py                          # STEP and STL files in out/
+uv run --python 3.12 --with build123d check.py                            # fit checks
+uv run --python 3.12 ../mac-mini-shelf/slice.py out/patch-panel-print.stl --slow 0
+```
+
+Print `coupler-test` first: the couplers' latch has not been measured.
