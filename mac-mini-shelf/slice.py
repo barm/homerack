@@ -34,6 +34,19 @@ def add_bands(src, dst, bands):
         zo.writestr("Metadata/layer_config_ranges.xml", f'<?xml version="1.0" encoding="utf-8"?>\n<objects><object id="1">{xml}</object></objects>')
 
 
+def mark_changed(src, dst, keys):
+    """List our changes to the preset in the project; Bambu Studio resets any setting that isn't listed when it opens it."""
+    with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as b:
+        for i in a.infolist():
+            data = a.read(i)
+            if i.filename == "Metadata/project_settings.config":
+                c = json.loads(data)
+                known = c["different_settings_to_system"]
+                known[0] = ";".join(sorted(set(filter(None, known[0].split(";"))) | {k for k in keys if k in c and k not in ("from", "inherits")}))
+                data = json.dumps(c, indent=4).encode()
+            b.writestr(i, data)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("stl"); ap.add_argument("--out", default="out")
@@ -45,7 +58,8 @@ def main():
     ap.add_argument("--slow", type=float, default=50, help="top speed in the slow band, mm/s; 0 for no slow band")
     a = ap.parse_args()
     out = Path(a.out).resolve(); out.mkdir(exist_ok=True); name = Path(a.stl).stem.removesuffix("-print")
-    process = preset("process", a.process) | dict(wall_loops=str(a.walls), sparse_infill_density=f"{a.infill}%",
+    base = preset("process", a.process)
+    process = base | dict(wall_loops=str(a.walls), sparse_infill_density=f"{a.infill}%",
         sparse_infill_pattern="gyroid", enable_support="0", brim_type="no_brim", curr_bed_type="Textured PEI Plate")
     ranges = [(0, a.solid, dict(sparse_infill_density="100%", sparse_infill_pattern="zig-zag"))] if a.solid else []
     if a.slow:
@@ -68,7 +82,7 @@ def main():
         z = zipfile.ZipFile(d / "sliced.3mf")
         gcode = z.read(next(n for n in z.namelist() if n.endswith(".gcode"))).decode()
         info = z.read("Metadata/slice_info.config").decode()
-        shutil.copy(d / "sliced.3mf", out / f"{name}.3mf")
+        mark_changed(d / "sliced.3mf", out / f"{name}.3mf", [k for k in process if process[k] != base.get(k)])
     get = lambda pat, s: (re.search(pat, s) or [None, "?"])[1]
     print(json.dumps(dict(name=name, walls=a.walls, infill=a.infill, solid=a.solid, slow=a.slow,
                           grams=get(r'key="weight" value="([^"]+)"', info), seconds=get(r'key="prediction" value="([^"]+)"', info),
