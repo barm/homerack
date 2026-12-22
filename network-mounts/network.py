@@ -33,13 +33,15 @@ ARM = [(15.5, 2.0), (8.5, 2.0), (4.9, 2.7), (4.9, 3.5), (7.2, 5.0), (7.7, 5.0), 
 ARM_BLOCK = (15.5, 21.1, 3.7)              # where the latch joins the body: from, to, height
 
 # The socket: a ledge gripped between the ribs behind it and the hook and latch in front of it
-KEY_W, GAP = 14.8, 0.15                    # opening width; room above and below the body
-KEY_STOP, LEDGE = 9.7, 1.2                 # depth of the ledge's back face, and its thickness
+KEY_W, GAP = 14.7, 0.1                     # opening width; room above and below the body: 0.2 in all, both ways
+KEY_STOP, LEDGE = 9.7, 1.5                 # depth of the ledge's back face, and its thickness
 KEY_LIP = 3.0                              # panel left in front of the cavity for hook and latch
-LATCH_OPEN = 4.0                           # ledge height above the body: lower and the coupler can't be put in (check.py)
-NOSE_ROOM, NOSE_SLOPE = 0.8, 3.4           # extra opening height above the face, and how much more it opens inside
+LATCH_OPEN = 4.2                           # ledge height above the body: lower and the coupler can't be put in (check.py)
+NOSE_LAND, NOSE_SLOPE = 0.6, 3.4           # the opening fits closely for this depth, then its top opens up, out of sight
+HOOK_DROP = 0.7                            # floor lowered under the ledge so the hook gets past without a gap at the front
 KEY_BODY = COUPLER_RIB_W + 0.4             # clear width behind the ledge
-KEY_PITCH = 19.2                           # leaves 2 mm walls between couplers
+KEY_PITCH = 18.6                           # leaves 1.4 mm walls between couplers
+GUIDE_L = 2.7                              # the walls close in to KEY_W over this length at the back, to centre the tail
 SHELF_T, WALL_H = 3.0, 8.0                 # support under each coupler, and the walls between them
 KEY_Z = (HEIGHT - COUPLER_H) / 2           # underside of the couplers
 
@@ -93,11 +95,14 @@ def add_couplers(p, places):
     for x, _ in places:
         w = (x - KEY_W / 2, x + KEY_W / 2)
         p -= box(x - KEY_BODY / 2, x + KEY_BODY / 2, KEY_STOP, 60, lo, hi + 6)      # behind the ledge
-        p -= box(*w, KEY_STOP - LEDGE - .01, KEY_STOP + .01, lo, hi + LATCH_OPEN)   # through the ledge
+        p -= box(*w, KEY_STOP - LEDGE - .01, KEY_STOP, lo - HOOK_DROP, hi + LATCH_OPEN)   # through the ledge
         p -= box(*w, KEY_LIP, KEY_STOP - LEDGE, lo - 1.8, hi + 5.6)                 # room for hook and latch
-        p -= box(*w, -1, KEY_LIP + .01, lo, hi + GAP + NOSE_ROOM)                             # front opening
-        slope = Plane.YZ * make_face(Polyline((0, hi + GAP + NOSE_ROOM), (KEY_LIP + .01, hi + GAP + NOSE_ROOM + NOSE_SLOPE), (KEY_LIP + .01, hi), (0, hi), close=True))
-        p -= Pos(w[0], 0, 0) * extrude(slope, KEY_W, dir=(1, 0, 0))                 # lets the nose tilt up going in
+        nose = Polyline((-1, lo), (-1, hi + GAP), (NOSE_LAND, hi + GAP), (KEY_LIP + .01, hi + GAP + NOSE_SLOPE), (KEY_LIP + .01, lo), close=True)
+        p -= Pos(w[0], 0, 0) * extrude(Plane.YZ * make_face(nose), KEY_W, dir=(1, 0, 0))        # front opening
+        for sx in (-1, 1):                                                          # guides: 45 degree ramps, to print without support
+            a, b, y0 = KEY_BODY / 2 + .5, KEY_W / 2, COUPLER_D - GUIDE_L
+            plan = Polyline((x + sx * a, y0 - .5), (x + sx * b, y0 + a - .5 - b), (x + sx * b, COUPLER_D), (x + sx * a, COUPLER_D), close=True)
+            p += Pos(0, 0, lo - .5) * extrude(make_face(plan), KEY_Z + WALL_H - lo + .5)
     return p
 
 
@@ -117,7 +122,8 @@ def coupler(x, z, back=0.0):
 def coupon():
     """One complete socket cut out of the real panel, to test the snap fit before printing it all."""
     x, z = ROW[3]
-    r = MOUNTS["patch-panel"]() & box(x - KEY_PITCH / 2 - 1, x + KEY_PITCH / 2 + 1, -1, 60, 5, 40)
+    half = KEY_PITCH - KEY_BODY / 2 - .01                                           # one socket and the whole wall on each side
+    r = MOUNTS["patch-panel"]() & box(x - half, x + half, -1, 60, 5, 40)
     return r.solids()[0] if len(r.solids()) == 1 else r
 
 
