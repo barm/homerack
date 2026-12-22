@@ -45,12 +45,12 @@ GUIDE_L = 2.7                              # the walls close in to KEY_W over th
 SHELF_T, WALL_H = 3.0, 8.0                 # support under each coupler, and the walls between them
 KEY_Z = (HEIGHT - COUPLER_H) / 2           # underside of the couplers
 
-# Switch ports, scaled from a photo of the rack (UniFi Flex 2.5G 8): good to about 3 mm
-PORT_1, PORT_PITCH = -85.5, 14.0
-PORTS = [PORT_1 + i * PORT_PITCH for i in range(8)]
-# One row: the 8 ports, then the switch's PoE input. The couplers are wider than the port pitch, so they can't all line up: start as far left as the
-# panel allows (3.4 mm of wall), which keeps the row as close to the ports as it goes.
-ROW = [(-EDGE + 3.4 + KEY_BODY / 2 + i * KEY_PITCH, KEY_Z) for i in range(9)]
+# Switch ports (UniFi Flex 2.5G 8), centres, from a photo squared up on its four rack screws: good to about 1 mm
+PORT_1, PORT_PITCH, POE_IN = -78.3, 14.24, 41.5
+PORTS = [PORT_1 + i * PORT_PITCH for i in range(8)] + [POE_IN]
+# One row: ports 1 to 8, then the switch's PoE input. The couplers are wider than the port pitch, so they can't
+# all line up: the first eight are centred over ports 1 to 8, which shares the difference between both ends.
+ROW = [(PORT_1 + 3.5 * PORT_PITCH + (i - 3.5) * KEY_PITCH, KEY_Z) for i in range(9)]
 
 
 def panel():
