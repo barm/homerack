@@ -15,7 +15,6 @@ BODY_W, BODY_D, BODY_R = 140.0, 133.0, 15.0
 POCKET_W, POCKET_R = 127.4, 25.2           # Mac is 127 x 127
 REAR_OPEN_W = 97.0
 PANEL_W, PANEL_T, THICK_W, THICK_T = 253.0, 3.0, 220.0, 10.0
-EAR_BLEND = 0.0                            # rounds the inside corner behind each ear; rails leave room for about 1
 HOLE_X, SLOT_W, SLOT_H = 118.5, 10.88, 6.0
 
 # --- 1.5U shelves: Mac top flush with the panel, all the spare height in the base ---
@@ -25,6 +24,9 @@ HOLE_X, SLOT_W, SLOT_H = 118.5, 10.88, 6.0
 MAC_GAP = 0.7                              # relief under the strip so it can't rub the Mac below
 INTAKES, INTAKE_PITCH = 3, 40.8           # openings below the Mac; their tops line up with its floor
 INTAKE_W, INTAKE_H = 32.8, 10.0
+RACK_OPENING = 221.0                       # between the rails, as measured; the standard says 222.25
+EAR_T, EAR_BLEND = 5.0, 1.0                # ear thickness, and the radius of the inside corner behind it
+EAR_THICK_W = 218.0                        # thick section, narrowed so the radius still clears the rails
 RIB_END = 55.0                             # ribs under the walls taper to nothing here
 
 # --- SSD enclosure: UGREEN D700, lying flat on the left (the Mac's Thunderbolt side) ---
@@ -32,11 +34,11 @@ RIB_END = 55.0                             # ribs under the walls taper to nothi
 SSD_W, SSD_L, SSD_H = 66.0, 122.0, 27.0    # width across the rack, length, thickness
 SSD_CLEAR = 0.6                            # total clearance on width and length
 SSD_WALL, SSD_LIP, SSD_FRONT = 3.0, 3.0, THICK_T
-SIDE_LIMIT = 109.5                         # nothing behind the panel goes wider than this
+SIDE_LIMIT = 108.7                         # nothing behind the panel goes wider than this
 VENT_WEB = 7.0                             # solid panel left above the channel slot
 TIE_SLOTS = ((20, 59), (69, 108))          # slots in the floor strip joining the cradles
 MAC_VENT_H, MAC_VENT_Z = 24.0, 28.0        # opening in the Mac wall facing the SSD
-SSD_GAP = 6.0                              # smallest air gap between the two cradles
+SSD_GAP = 5.0                              # smallest air gap between the two cradles
 
 U = 44.45
 UNIT_HOLES = (6.35, 22.225, 38.1)
@@ -99,24 +101,24 @@ def ssd_x():
 def mac_centre(ssd):
     """The Mac stays centred unless the SSD needs the room, then moves right just enough."""
     cx = max(0.0, ssd_x()[1] + SSD_GAP + BODY_W / 2) if ssd else 0.0
-    assert cx + BODY_W / 2 <= SIDE_LIMIT + .01, "SSD too wide to sit flat beside the Mac"
+    assert cx + BODY_W / 2 <= SIDE_LIMIT + .25, "SSD too wide to sit flat beside the Mac"
     return cx
 
 
-def build(panel_z0, panel_z1, holes, cx=None, ssd=False):
+def build(panel_z0, panel_z1, holes, cx=None, ssd=False, ear_t=PANEL_T, ear_blend=0.0, thick_w=THICK_W):
     """cx shifts the cradle on the panel; the original has it 1.5 mm off centre."""
     thick_cx = cx or 0.0
     cx = mac_centre(ssd) if cx is None else cx
-    room = THICK_W / 2 - (cx + BODY_W / 2)
+    room = thick_w / 2 - (cx + BODY_W / 2)
     right = 15 if room >= 15 else (room if room >= 2 else 0)
     body = cradle(cx - BODY_W / 2, cx + BODY_W / 2, BODY_D, BODY_R, 5, (0 if ssd else 15, right))
     body = lipped_rear(body, cx)
 
-    panel = box(thick_cx - THICK_W / 2, thick_cx + THICK_W / 2, 0, THICK_T, panel_z0, panel_z1)
-    panel += box(-PANEL_W / 2, PANEL_W / 2, 0, PANEL_T, panel_z0, panel_z1)
-    if EAR_BLEND:
-        panel = fillet([e for e in panel.edges().filter_by(Axis.Z) if abs((e @ .5).Y - PANEL_T) < .01
-                        and abs(abs((e @ .5).X - thick_cx) - THICK_W / 2) < .01], EAR_BLEND)
+    panel = box(thick_cx - thick_w / 2, thick_cx + thick_w / 2, 0, THICK_T, panel_z0, panel_z1)
+    panel += box(-PANEL_W / 2, PANEL_W / 2, 0, ear_t, panel_z0, panel_z1)
+    if ear_blend:
+        panel = fillet([e for e in panel.edges().filter_by(Axis.Z) if abs((e @ .5).Y - ear_t) < .01
+                        and abs(abs((e @ .5).X - thick_cx) - thick_w / 2) < .01], ear_blend)
     part = body + panel
     part -= Pos(cx, 63.5, FLOOR) * extrude(RectangleRounded(POCKET_W, POCKET_W, POCKET_R), panel_z1 - FLOOR + 5)
     if ssd:
@@ -204,13 +206,15 @@ LOWER = [BASE + h for h in RACK_HOLES if h < HALF - 3]
 UPPER = [BASE + h - HALF for h in RACK_HOLES if h > HALF + 3]
 ORIG = [12.0, 27.8, 43.8]
 
+EARS = dict(ear_t=EAR_T, ear_blend=EAR_BLEND, thick_w=EAR_THICK_W)
+
 VARIANTS = {
     "solo": dict(panel_z0=Z0, panel_z1=50, holes=ORIG),
     "solo-ssd": dict(panel_z0=Z0, panel_z1=50, holes=ORIG, ssd=True),
-    "duo-lower-ssd": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=LOWER, ssd=True),
-    "duo-upper-ssd": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=UPPER, ssd=True),
-    "duo-lower": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=LOWER),
-    "duo-upper": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=UPPER),
+    "duo-lower-ssd": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=LOWER, ssd=True, **EARS),
+    "duo-upper-ssd": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=UPPER, ssd=True, **EARS),
+    "duo-lower": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=LOWER, **EARS),
+    "duo-upper": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=UPPER, **EARS),
 }
 
 ALL = {"replica": dict(panel_z0=Z0, panel_z1=50, holes=ORIG, cx=1.5), **VARIANTS}

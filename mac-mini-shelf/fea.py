@@ -1,15 +1,15 @@
 """3D stress model of a whole printed shelf: build123d solid -> gmsh (C3D10) -> CalculiX.
 
     uv run --python 3.12 --with build123d --with gmsh --with scipy --with quadprog fea.py MODEL [--h 5]
-    MODEL: original | original-blend | current | upper | no-tie | no-ribs | 4screws | ear5 | ear5-4screws | blend | ear5-blend
+    MODEL: original | original-blend | current | upper | no-tie | no-ribs | 4screws | ear3 | ear4
 
 Meshing and result helpers are copied from nc-miata/tools/fea.py.
 
 Each load is solved three ways: the Mac as weight only; as a rigid body with 0.2 mm of play that can push on
 the floor and pocket walls but not pull; and the same with the rack rail supporting the ears from behind.
 
-The "blend" models round the inside corner behind each ear by 1 mm. Compare those: with a sharp corner the
-peak there has no true value, it depends on the mesh and reads too low.
+Compare the original as "original-blend", which rounds the inside corner behind each ear like the 1.5U shelves.
+With a sharp corner the peak there has no true value: it depends on the mesh and reads too low.
 
 Assumptions (not measured): isotropic PETG, E 1500 MPa to allow for sparse infill; no friction; the SSD is
 weight only; screws in the top and bottom slot on each side (all four in the 4screws models), with only the
@@ -191,21 +191,19 @@ def von_mises(S):
 
 
 def geometry(model):
-    """Solid, screw heights, Mac centre, has SSD."""
-    if "blend" in model:
-        s.EAR_BLEND = 1.0
+    """Solid, screw heights, Mac centre, has SSD, ear thickness."""
     if model.startswith("original"):
-        v = s.VARIANTS["solo"]
-        return s.build(**v), v["holes"], 0.0, False
-    if model.startswith("ear5"):
-        s.PANEL_T = 5.0
-    v = s.VARIANTS["duo-upper-ssd" if model == "upper" else "duo-lower-ssd"]
+        v = dict(s.VARIANTS["solo"], ear_blend=s.EAR_BLEND if "blend" in model else 0.0)
+        return s.build(**v), v["holes"], 0.0, False, s.PANEL_T
+    v = dict(s.VARIANTS["duo-upper-ssd" if model == "upper" else "duo-lower-ssd"])
+    if model.startswith("ear"):
+        v["ear_t"] = float(model[3:])
     p, cx = s.build(**v), s.mac_centre(True)
     if model == "no-tie":
         p -= s.box(s.ssd_x()[1], cx - s.BODY_W / 2, s.THICK_T, 200, s.Z0 - 20, s.WALL_TOP)
     if model == "no-ribs":
         p -= s.box(-200, 200, s.THICK_T, 200, s.Z0 - 20, s.Z0)
-    return p, v["holes"], cx, True
+    return p, v["holes"], cx, True, v["ear_t"]
 
 
 def solve(wd, tag, model, steps, only=None):
@@ -244,7 +242,7 @@ def solve(wd, tag, model, steps, only=None):
         return [r for part in pool.map(one, range(len(chunks))) for r in part]
 
 
-def contact_patches(bf, cx):
+def contact_patches(bf, cx, ear_t):
     """Patches the Mac (floor, pocket sides) and the rack rail can push on: (kind, mask, push direction, play)."""
     c, n, a = bf["cen"], bf["n"], bf["area"]
     dx, dy = c[:, 0] - cx, c[:, 1] - 63.5
@@ -269,7 +267,7 @@ def contact_patches(bf, cx):
         for zn in range(5):
             for lo in (6.5, 21.0, 35.5):
                 add("mac", side & (np.sign(dx) == sx) & (zone == zn) & (c[:, 2] > lo) & (c[:, 2] <= lo + 14.5), 0.2)
-    ear = (n[:, 1] > 0.99) & (np.abs(c[:, 1] - s.PANEL_T) < 0.02) & (np.abs(c[:, 0]) > 111.2)
+    ear = (n[:, 1] > 0.99) & (np.abs(c[:, 1] - ear_t) < 0.02) & (np.abs(c[:, 0]) > s.RACK_OPENING / 2 + 0.2)
     z0, z1 = c[ear, 2].min(), c[ear, 2].max()
     for sx in (-1, 1):
         for k in range(6):
@@ -296,7 +294,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("model"); ap.add_argument("--h", type=float, default=5.0)
     a = ap.parse_args(); t0 = time.time()
     wd = HERE / "fea" / f"{a.model}_h{a.h:g}"; wd.mkdir(parents=True, exist_ok=True)
-    part, holes, cx, ssd = geometry(a.model)
+    part, holes, cx, ssd, ear_t = geometry(a.model)
     export_step(part.solids()[0], str(wd / "body.step"))
     xyz, tets, _ = mesh(wd / "body.step", a.h, wd / "m.msh", h_min=1.0)
     tets = to_ccx_order(xyz, tets)
@@ -330,7 +328,7 @@ def main():
         slips = in_ssd & (n[:, 1] < -0.3) & (c[:, 1] > s.SSD_FRONT + s.SSD_L - 1) & (c[:, 2] > s.FLOOR + 1)
         cases.append(("30 N yank on the SSD cable", [uniform(bf, slips, [0, 30.0, 0])], O, []))
 
-    patches = contact_patches(bf, cx)
+    patches = contact_patches(bf, cx, ear_t)
     unit = [uniform(bf, m, d) for _, m, d, _ in patches]
     pts = [np.average(c[m], axis=0, weights=bf["area"][m]) for _, m, _, _ in patches]
     only = np.unique([nd for u in unit for nd in u])
