@@ -38,19 +38,19 @@ def main():
     fixed = np.nonzero(fix)[0]
     load = lambda m, v: f.uniform(bf, m, v)
     rest, cases = [], []
-    if a.mount in ("hdhomerun", "combined"):
-        x0 = n.EDGE - n.TRAY_W if a.mount == "combined" else -n.TRAY_W / 2
+    if a.mount == "hdhomerun":
+        x0 = -n.TRAY_W / 2
         inside = (c[:, 0] > x0) & (c[:, 0] < x0 + n.TRAY_W)
         up = inside & (nn[:, 2] > .99) & (np.abs(c[:, 2] - n.TRAY_Z - n.TRAY_T) < .02) & (c[:, 1] > n.THICK_T)
         rest = [load(up, [0, 0, -0.3 * 9.81])]
         lips = inside & (nn[:, 1] < -.3) & (c[:, 1] > n.TRAY_END - 1) & (c[:, 2] > n.TRAY_Z + n.TRAY_T + 1)
         cases += [("everyday weight", []), ("50 N press on the back edge", [load(up & (c[:, 1] > n.TRAY_END - 6), [0, 0, -50.])]),
                   ("30 N yank on the coax", [load(lips, [0, 30., 0])])]
-    if a.mount in ("patch-panel", "combined"):
-        places = n.STAGGERED if a.mount == "patch-panel" else n.BLOCK
-        near = lambda p: (np.abs(c[:, 0] - p[0]) < n.KEY_H / 2 + 5.1) & (np.abs(c[:, 2] - p[1]) < n.KEY_BODY / 2)
+    if a.mount == "patch-panel":
+        places = n.ROW
+        near = lambda p: (np.abs(c[:, 2] - p[1]) < n.KEY_H / 2 + 5.1) & (np.abs(c[:, 0] - p[0]) < n.KEY_BODY / 2)
         back = [near(p) & (nn[:, 1] > .99) & (np.abs(c[:, 1] - n.KEY_LIP) < .02) for p in places]
-        front = [near(p) & (nn[:, 1] < -.99) & (c[:, 1] < .02) & (np.abs(c[:, 0] - p[0]) < n.KEY_H / 2 + 2) for p in places]
+        front = [near(p) & (nn[:, 1] < -.99) & (c[:, 1] < .02) & (np.abs(c[:, 2] - p[1]) < n.KEY_H / 2 + 2) for p in places]
         mid = 5
         cases += [("40 N pulling one plug forward", [load(back[mid], [0, -40., 0])]),
                   ("40 N pushing one plug in", [load(front[mid], [0, 40., 0])]),

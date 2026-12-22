@@ -24,18 +24,20 @@ TRAY_W = HDHR_W + CLEAR + 2 * WALL
 TRAY_Z = (HEIGHT - HDHR_H) / 2 - TRAY_T    # underside; centres the device in the panel
 TRAY_END = THICK_T + HDHR_D + CLEAR
 
-# Keystone couplers, turned on their side. The front face measures 14.5 x 16.1 mm and Ubiquiti gives
-# 31.2 x 16 x 16 mm overall. The lip and latch room are typical keystone figures, not measured: print coupon() first.
+# Keystone couplers, upright. Measured: front face 14.5 x 16.1 mm, 16.8 mm wide at the white
+# plastic sections. Ubiquiti gives 31.2 mm overall length. The lip and latch room are typical keystone figures, not measured: print coupon() first.
 KEY_W, KEY_H = 14.8, 16.4                  # opening, 0.3 mm over the measured face
-KEY_LIP, KEY_BODY = 2.0, 16.8              # panel left at the opening; clear width behind it
+COUPLER_W = 16.8                           # widest point of the coupler
+KEY_LIP, KEY_BODY = 2.0, COUPLER_W + 0.4   # panel left at the opening; clear width behind it
 KEY_HOOK, KEY_LATCH = 1.5, 5.0             # extra room behind the panel for the fixed hook and the springy latch
-ROW = 10.5                                 # rows sit this far above and below the middle
+KEY_PITCH = 19.2                           # leaves 2 mm walls between couplers
 
 # Switch ports, scaled from a photo of the rack (UniFi Flex 2.5G 8): good to about 3 mm
 PORT_1, PORT_PITCH = -85.5, 14.0
 PORTS = [PORT_1 + i * PORT_PITCH for i in range(8)]
-STAGGERED = [(x, HEIGHT / 2 + (ROW if i % 2 == 0 else -ROW)) for i, x in enumerate(PORTS)]
-BLOCK = [(-82.0 + 25 * (i // 2), HEIGHT / 2 + (ROW if i % 2 == 0 else -ROW)) for i in range(8)]
+# One row. The couplers are wider than the port pitch, so they can't all line up: start as far left as the
+# panel allows (3.4 mm of wall), which keeps the row as close to the ports as it goes.
+ROW = [(-EDGE + 3.4 + KEY_BODY / 2 + i * KEY_PITCH, HEIGHT / 2) for i in range(8)]
 
 
 def panel():
@@ -68,22 +70,21 @@ def add_tray(p, x0):
 
 
 def add_couplers(p, places):
-    """Openings for couplers on their side, latch to the left."""
+    """Openings for upright couplers, latch at the top."""
     for x, z in places:
-        p -= box(x - KEY_H / 2, x + KEY_H / 2, -1, THICK_T + 1, z - KEY_W / 2, z + KEY_W / 2)
-        p -= box(x - KEY_H / 2 - KEY_LATCH, x + KEY_H / 2 + KEY_HOOK, KEY_LIP, THICK_T + 1, z - KEY_BODY / 2, z + KEY_BODY / 2)
+        p -= box(x - KEY_W / 2, x + KEY_W / 2, -1, THICK_T + 1, z - KEY_H / 2, z + KEY_H / 2)
+        p -= box(x - KEY_BODY / 2, x + KEY_BODY / 2, KEY_LIP, THICK_T + 1, z - KEY_H / 2 - KEY_HOOK, z + KEY_H / 2 + KEY_LATCH)
     return p
 
 
 def coupon():
-    """One coupler opening on its own, to test the fit in about 10 minutes."""
-    return add_couplers(box(-18, 16, 0, THICK_T, 0, 24), [(0, 12)])
+    """One coupler opening on its own, to test the fit before printing the panel."""
+    return add_couplers(box(-12, 12, 0, THICK_T, -13, 17), [(0, 0)])
 
 
 MOUNTS = {
     "hdhomerun": lambda: add_tray(panel(), -TRAY_W / 2),
-    "patch-panel": lambda: add_couplers(panel(), STAGGERED),
-    "combined": lambda: add_couplers(add_tray(panel(), EDGE - TRAY_W), BLOCK),
+    "patch-panel": lambda: add_couplers(panel(), ROW),
     "coupler-test": coupon,
 }
 
@@ -103,6 +104,6 @@ def export(name):
 
 
 if __name__ == "__main__":
-    with ProcessPoolExecutor(4) as pool:
+    with ProcessPoolExecutor(3) as pool:
         for line in pool.map(export, MOUNTS):
             print(line)

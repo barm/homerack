@@ -19,8 +19,8 @@ def device(x0, top=0.0):
 
 def couplers(places):
     """Bodies behind the lip, with 40 mm behind the panel for the rear plug and its boot."""
-    out = [n.box(x - 8, x + 8, n.KEY_LIP + .05, 31.2, z - 8, z + 8) for x, z in places]
-    return out, [n.box(x - 7, x + 7, 31.2, 71, z - 6, z + 6) for x, z in places]
+    out = [n.box(x - n.COUPLER_W / 2, x + n.COUPLER_W / 2, n.KEY_LIP + .05, 31.2, z - 8, z + 8) for x, z in places]
+    return out, [n.box(x - 6, x + 6, 31.2, 71, z - 7, z + 7) for x, z in places]
 
 
 def main():
@@ -32,8 +32,8 @@ def main():
             failed.append(name)
 
     built = {k: f() for k, f in n.MOUNTS.items()}
-    trays = {"hdhomerun": -n.TRAY_W / 2, "combined": n.EDGE - n.TRAY_W}
-    rows = {"patch-panel": n.STAGGERED, "combined": n.BLOCK}
+    trays = {"hdhomerun": -n.TRAY_W / 2}
+    rows = {"patch-panel": n.ROW}
     for k, p in built.items():
         check(f"{k}: one valid solid", p.is_valid and len(p.solids()) == 1)
         if k == "coupler-test":
@@ -48,8 +48,6 @@ def main():
         bodies, plugs = couplers(places)
         check(f"{k}: couplers and rear plugs clear the mount", all(vol(built[k], b) == 0 for b in bodies + plugs))
         check(f"{k}: couplers don't touch each other", all(vol(a, b) == 0 for i, a in enumerate(bodies) for b in bodies[:i]))
-        if k in trays:
-            check(f"{k}: couplers clear the HDHomeRun", all(vol(device(trays[k]), b) == 0 for b in bodies + plugs))
         off = [round(x - q, 1) for (x, _), q in zip(places, n.PORTS)]
         print(f"     {k}: coupler minus switch port, mm: {off}")
     raise SystemExit(f"{len(failed)} check(s) failed" if failed else 0)
