@@ -27,7 +27,7 @@ RACK_OPENING = 221.0                       # between the rails, as measured; the
 EAR_T, EAR_BLEND = 4.0, 1.0                # ear thickness, and the radius of the inside corner behind it
 FACE_R = 3.0                               # rounds the four outer corners of the front face
 EAR_THICK_W = 218.0                        # thick section, narrowed so the radius still clears the rails
-RIB_END = 55.0                             # ribs under the walls taper to nothing here
+RIB_END, RIB_W = 50.0, 6.5                 # buttresses fade out here, just short of the flared opening; width
 
 # --- SSD enclosure: UGREEN D700, lying flat on the left (the Mac's Thunderbolt side) ---
 # Published product size (122 x 66 x 27), not measured with calipers.
@@ -149,16 +149,32 @@ def build(panel_z0, panel_z1, holes, cx=None, ssd=False, ear_t=PANEL_T, ear_blen
 
 
 def add_ribs(part, cx, panel_z0, ssd):
-    """Tapered ribs under the cradle walls, deepest at the panel where the load peaks."""
-    wall = (BODY_W - POCKET_W) / 2
-    spans = [(cx - BODY_W / 2, cx - BODY_W / 2 + wall), (cx + BODY_W / 2 - wall, cx + BODY_W / 2)]
+    """Curved buttresses under the cradle walls, deepest at the panel where the load peaks.
+
+    The underside is an arc that arrives level with the cradle floor, and the outer edge has the
+    cradle's own rim radius, so both run smoothly into the surface where the buttress ends."""
+    y0, drop = THICK_T - 1, Z0 - panel_z0
+    run = RIB_END - y0
+    r = (run ** 2 + drop ** 2) / (2 * drop)
+    mid = (RIB_END - run / 2, Z0 - r + (r ** 2 - (run / 2) ** 2) ** 0.5)
+    top = Z0 + 7
+    side = Plane.YZ * make_face(ThreePointArc((y0, panel_z0), mid, (RIB_END, Z0))
+                                + Polyline((RIB_END, Z0), (RIB_END, top), (y0, top), (y0, panel_z0)))
+    flare = Pos(cx, 63.5, panel_z0 - 1) * extrude(Circle(57.3 + 8.49), top - panel_z0 + 2)
+
+    def rib(outer, inward, width, rim):
+        solid = extrude(side, width, dir=(inward, 0, 0))
+        under = [e for e in solid.edges() if e.geom_type == GeomType.CIRCLE]
+        solid = fillet([e for e in under if abs((e @ .5).X) < .01], rim)
+        inner = [e for e in solid.edges() if e.geom_type == GeomType.CIRCLE and abs(abs((e @ .5).X) - width) < .01]
+        return Pos(outer, 0, 0) * fillet(inner, 1.2)
+
+    for sx in (-1, 1):
+        part += rib(cx + sx * BODY_W / 2, -sx, RIB_W, 5) - flare
     if ssd:
         x0, x1 = ssd_x()
-        spans += [(x0, x0 + SSD_WALL), (x1 - SSD_WALL, x1)]
-    side = Plane.YZ * Polyline((THICK_T - 1, panel_z0), (THICK_T, panel_z0), (RIB_END, Z0), (RIB_END, Z0 + 2),
-                               (THICK_T - 1, Z0 + 5), close=True)
-    for a, b in spans:
-        part += Pos(a, 0, 0) * extrude(make_face(side), b - a, dir=(1, 0, 0))
+        part += rib(x0, 1, RIB_W, 2.5)
+        part += rib(x1, -1, RIB_W, 2.5)
     return part
 
 
@@ -227,10 +243,10 @@ def export(name):
     p = build(**ALL[name])
     assert p.is_valid and len(p.solids()) == 1, name
     export_step(p, str(out / f"{name}.step"))
-    export_stl(p, str(out / f"{name}.stl"), tolerance=0.03, angular_tolerance=0.15)
+    export_stl(p, str(out / f"{name}.stl"), tolerance=0.01, angular_tolerance=0.06)
     bed = Rot(90, 0, 0) * p                # front face down, ready to slice
     bed = Pos(0, 0, -bed.bounding_box().min.Z) * bed
-    export_stl(bed, str(out / f"{name}-print.stl"), tolerance=0.03, angular_tolerance=0.15)
+    export_stl(bed, str(out / f"{name}-print.stl"), tolerance=0.01, angular_tolerance=0.06)
     size, foot = p.bounding_box().size, [f for f in bed.faces() if abs(f.center().Z) < 1e-3]
     return f"{name}: {size.X:.1f} x {size.Y:.1f} x {size.Z:.1f} mm, {p.volume / 1000:.0f} cm3, bed contact {sum(f.area for f in foot):.0f} mm2"
 
