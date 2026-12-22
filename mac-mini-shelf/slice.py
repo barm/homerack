@@ -37,9 +37,9 @@ def add_bands(src, dst, bands):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("stl"); ap.add_argument("--out", default="out")
-    ap.add_argument("--printer", default="Bambu Lab X1 Carbon 0.4 nozzle")
+    ap.add_argument("--printer", default="Bambu Lab P1S 0.4 nozzle")
     ap.add_argument("--process", default="0.20mm Standard @BBL X1C")
-    ap.add_argument("--filament", default="Bambu PETG HF @BBL X1C")
+    ap.add_argument("--filament", default="Generic PETG")
     ap.add_argument("--walls", type=int, default=3); ap.add_argument("--infill", type=int, default=15)
     ap.add_argument("--solid", type=float, default=0, help="height printed solid from the bed, mm")
     ap.add_argument("--slow", type=float, default=50, help="top speed in the slow band, mm/s; 0 for no slow band")

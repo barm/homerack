@@ -20,7 +20,7 @@ uv run --python 3.12 --with build123d check.py     # fit checks
 Print the `out/*-print.stl` files: they are already turned front face down. No supports, PETG, 3
 walls, 15% gyroid. Slow down between 107 and 127 mm for the flat span at the back of the Mac opening.
 
-`slice.py` builds a Bambu Studio project with those settings and reports the grams and time. It needs
+`slice.py` builds a Bambu Studio project with those settings, for a P1S and generic PETG, and reports the grams and time. It needs
 `bambu-studio`, packaged for macOS in barm/nix-public:
 
 ```bash
