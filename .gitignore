@@ -1,0 +1,7 @@
+.DS_Store
+__pycache__/
+.venv/
+.worktrees/
+# generated: run shelf.py / fea.py
+mac-mini-shelf/out/
+mac-mini-shelf/fea/
