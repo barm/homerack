@@ -8,6 +8,8 @@ Y = depth (0 = front face, which goes on the print bed), Z = up in the rack.
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from build123d import *
+from nanocct.BRepFilletAPI import BRepFilletAPI_MakeFillet
+from nanocct.BRepAdaptor import BRepAdaptor_Curve
 
 # --- Mac mini cradle (measured from the original mesh) ---
 Z0, FLOOR, WALL_TOP = -2.0, 6.5, 50.0      # underside, Mac rests here, wall top
@@ -34,11 +36,11 @@ RIB_END, RIB_W = 50.0, 6.5                 # buttresses fade out here, just shor
 SSD_W, SSD_L, SSD_H = 66.0, 122.0, 27.0    # width across the rack, length, thickness
 SSD_CLEAR = 0.6                            # total clearance on width and length
 SSD_WALL, SSD_LIP, SSD_FRONT = 3.0, 3.0, THICK_T
-SIDE_LIMIT = 108.7                         # nothing behind the panel goes wider than this
+SIDE_LIMIT = 109.0                         # nothing behind the panel goes wider than this
 VENT_WEB = 7.0                             # solid panel left above the channel slot
 TIE_SLOTS = ((20, 59), (69, 108))          # slots in the floor strip joining the cradles
 MAC_VENT_H, MAC_VENT_Z = 24.0, 28.0        # opening in the Mac wall facing the SSD
-SSD_GAP = 5.0                              # smallest air gap between the two cradles
+SSD_GAP = 5.4                              # smallest air gap between the two cradles
 
 U = 44.45
 UNIT_HOLES = (6.35, 22.225, 38.1)
@@ -101,7 +103,7 @@ def ssd_x():
 def mac_centre(ssd):
     """The Mac stays centred unless the SSD needs the room, then moves right just enough."""
     cx = max(0.0, ssd_x()[1] + SSD_GAP + BODY_W / 2) if ssd else 0.0
-    assert cx + BODY_W / 2 <= SIDE_LIMIT + .25, "SSD too wide to sit flat beside the Mac"
+    assert cx + BODY_W / 2 <= SIDE_LIMIT + .01, "SSD too wide to sit flat beside the Mac"
     return cx
 
 
@@ -148,12 +150,22 @@ def build(panel_z0, panel_z1, holes, cx=None, ssd=False, ear_t=PANEL_T, ear_blen
     return part
 
 
+def growing_fillet(solid, edge, r0, r1):
+    """Fillet whose radius grows from r0 at the panel end of the edge to r1 at the far end."""
+    mk = BRepFilletAPI_MakeFillet(solid.wrapped)
+    curve = BRepAdaptor_Curve(edge.wrapped)
+    if curve.Value(curve.FirstParameter()).Y() > curve.Value(curve.LastParameter()).Y():
+        r0, r1 = r1, r0
+    mk.Add(r0, r1, edge.wrapped)
+    return Compound(mk.Shape()).solid() if mk.Shape().ShapeType().name == "TopAbs_COMPOUND" else Solid(mk.Shape())
+
+
 def add_ribs(part, cx, panel_z0, ssd):
     """Curved buttresses under the cradle walls, deepest at the panel where the load peaks.
 
-    The underside is an arc that arrives level with the cradle floor, and the outer edge has the
-    cradle's own rim radius, so both run smoothly into the surface where the buttress ends."""
-    y0, drop = THICK_T - 1, Z0 - panel_z0
+    Each starts on the panel's own edges. The underside is an arc that arrives level with the cradle
+    floor, and the outer edge's rounding grows to the cradle's rim radius, so nothing steps at either end."""
+    y0, drop = THICK_T, Z0 - panel_z0
     run = RIB_END - y0
     r = (run ** 2 + drop ** 2) / (2 * drop)
     mid = (RIB_END - run / 2, Z0 - r + (r ** 2 - (run / 2) ** 2) ** 0.5)
@@ -162,12 +174,14 @@ def add_ribs(part, cx, panel_z0, ssd):
                                 + Polyline((RIB_END, Z0), (RIB_END, top), (y0, top), (y0, panel_z0)))
     flare = Pos(cx, 63.5, panel_z0 - 1) * extrude(Circle(57.3 + 8.49), top - panel_z0 + 2)
 
+    def under(solid, x):
+        return next(e for e in solid.edges() if abs((e @ 0).X - x) < .01 and abs((e @ 1).X - x) < .01
+                    and abs((e @ 0).Y - (e @ 1).Y) > run - .1 and (e @ .5).Z < Z0)
+
     def rib(outer, inward, width, rim):
-        solid = extrude(side, width, dir=(inward, 0, 0))
-        under = [e for e in solid.edges() if e.geom_type == GeomType.CIRCLE]
-        solid = fillet([e for e in under if abs((e @ .5).X) < .01], rim)
-        inner = [e for e in solid.edges() if e.geom_type == GeomType.CIRCLE and abs(abs((e @ .5).X) - width) < .01]
-        return Pos(outer, 0, 0) * fillet(inner, 1.2)
+        solid = extrude(side, width, dir=(inward, 0, 0)).solid()
+        solid = growing_fillet(solid, under(solid, 0), .2, rim)
+        return Pos(outer, 0, 0) * growing_fillet(solid, under(solid, inward * width), .2, 1.2)
 
     for sx in (-1, 1):
         part += rib(cx + sx * BODY_W / 2, -sx, RIB_W, 5) - flare
