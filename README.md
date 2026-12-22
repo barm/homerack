@@ -49,8 +49,8 @@ in a single row, as close to the ports of the switch below as their width allows
 ```bash
 cd network-mounts
 uv run --python 3.12 --with build123d network.py                          # STEP and STL files in out/
-uv run --python 3.12 --with build123d check.py                            # fit checks
+uv run --python 3.12 --with build123d --with shapely check.py             # fit, lock and insertion checks
 uv run --python 3.12 ../mac-mini-shelf/slice.py out/patch-panel-print.stl --slow 0
 ```
 
-Print `coupler-test` first: the couplers' latch has not been measured.
+Print `coupler-test` first: the hook and latch were scaled from Ubiquiti's picture, not measured.

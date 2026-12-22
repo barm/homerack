@@ -3,7 +3,8 @@
     uv run --python 3.12 --with build123d --with gmsh --with scipy --with quadprog fea.py MOUNT [--h 4]
 
 Same assumptions as the Mac shelves. The HDHomeRun is weight only (0.3 kg, a guess), and two screws a side
-hold the panel. Loads on the couplers go into the thin lip around each opening.
+hold the panel. Coupler loads go into the ledge they
+lock onto, and the weight of rear cables into the shelf.
 """
 import argparse, importlib.util, json, time
 from pathlib import Path
@@ -48,13 +49,17 @@ def main():
                   ("30 N yank on the coax", [load(lips, [0, 30., 0])])]
     if a.mount == "patch-panel":
         places = n.ROW
-        near = lambda p: (np.abs(c[:, 2] - p[1]) < n.KEY_H / 2 + 5.1) & (np.abs(c[:, 0] - p[0]) < n.KEY_BODY / 2)
-        back = [near(p) & (nn[:, 1] > .99) & (np.abs(c[:, 1] - n.KEY_LIP) < .02) for p in places]
-        front = [near(p) & (nn[:, 1] < -.99) & (c[:, 1] < .02) & (np.abs(c[:, 2] - p[1]) < n.KEY_H / 2 + 2) for p in places]
+        near = lambda p: (np.abs(c[:, 0] - p[0]) < n.KEY_BODY / 2) & (c[:, 2] > n.KEY_Z - 1.5) & (c[:, 2] < n.KEY_Z + n.COUPLER_H + 5)
+        # pulling forward: ribs on the ledge's back face; pushing in: hook and latch on its front face
+        ribs = [near(p) & (nn[:, 1] > .99) & (np.abs(c[:, 1] - n.KEY_STOP) < .02) & (np.abs(c[:, 0] - p[0]) > n.KEY_W / 2) for p in places]
+        catch = [near(p) & (nn[:, 1] < -.99) & (np.abs(c[:, 1] - n.KEY_STOP + n.LEDGE) < .02) & (np.abs(c[:, 0] - p[0]) < 5.2) for p in places]
+        tail = lambda p: near(p) & (nn[:, 2] > .99) & (np.abs(c[:, 2] - n.KEY_Z + n.GAP) < .02) & (c[:, 1] > n.COUPLER_D - 6)
         mid = 5
-        cases += [("40 N pulling one plug forward", [load(back[mid], [0, -40., 0])]),
-                  ("40 N pushing one plug in", [load(front[mid], [0, 40., 0])]),
-                  ("80 N on all 8 cables", [load(m, [0, -10., 0]) for m in back])]
+        cases += [("40 N pulling one plug forward", [load(ribs[mid], [0, -40., 0])]),
+                  ("40 N pushing one plug in", [load(catch[mid], [0, 40., 0])]),
+                  ("80 N on all 8 cables", [load(m, [0, -10., 0]) for m in ribs]),
+                  ("20 N down on one rear cable", [load(tail(places[mid]), [0, 0, -20.])]),
+                  ("40 N down across all rear cables", [load(tail(p), [0, 0, -5.]) for p in places])]
     steps = f.solve(wd, "s", (xyz, tets, fixed), [(f.merge(*(rest + l)) if rest + l else {}, True) for _, l in cases])
     ok = cKDTree(xyz[fixed]).query(xyz)[0] > 3
     mass = vol.sum() * f.RHO * 1e6

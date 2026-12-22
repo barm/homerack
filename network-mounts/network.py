@@ -24,20 +24,31 @@ TRAY_W = HDHR_W + CLEAR + 2 * WALL
 TRAY_Z = (HEIGHT - HDHR_H) / 2 - TRAY_T    # underside; centres the device in the panel
 TRAY_END = THICK_T + HDHR_D + CLEAR
 
-# Keystone couplers, upright. Measured: front face 14.5 x 16.1 mm, 16.8 mm wide at the white
-# plastic sections. Ubiquiti gives 31.2 mm overall length. The lip and latch room are typical keystone figures, not measured: print coupon() first.
-KEY_W, KEY_H = 14.8, 16.4                  # opening, 0.3 mm over the measured face
-COUPLER_W = 16.8                           # widest point of the coupler
-KEY_LIP, KEY_BODY = 2.0, COUPLER_W + 0.4   # panel left at the opening; clear width behind it
-KEY_HOOK, KEY_LATCH = 1.5, 5.0             # extra room behind the panel for the fixed hook and the springy latch
+# UniFi Cat6A keystone coupler, upright, latch on top. Measured: face 14.5 x 16.1, 16.8 wide at the white side
+# ribs; 31.2 deep per Ubiquiti. The rest is scaled from Ubiquiti's side view (good to about 0.3 mm). Depths are from its face.
+COUPLER_W, COUPLER_H, COUPLER_RIB_W, COUPLER_D = 14.5, 16.1, 16.8, 31.2
+RIB_Y = (9.8, 12.8)                        # side ribs: stop it coming forward
+HOOK = [(8.1, 0), (8.1, -1.3), (7.6, -1.3), (6.2, 0)]                                  # (depth, height from the underside)
+ARM = [(15.5, 2.0), (8.5, 2.0), (4.9, 2.7), (4.9, 3.5), (7.2, 5.0), (7.7, 5.0), (7.6, 3.7), (15.5, 3.7)]  # height from the top
+ARM_BLOCK = (15.5, 21.1, 3.7)              # where the latch joins the body: from, to, height
+
+# The socket: a ledge gripped between the ribs behind it and the hook and latch in front of it
+KEY_W, GAP = 14.8, 0.15                    # opening width; room above and below the body
+KEY_STOP, LEDGE = 9.7, 1.2                 # depth of the ledge's back face, and its thickness
+KEY_LIP = 3.0                              # panel left in front of the cavity for hook and latch
+LATCH_OPEN = 4.0                           # ledge height above the body: lower and the coupler can't be put in (check.py)
+NOSE_ROOM, NOSE_SLOPE = 0.8, 3.4           # extra opening height above the face, and how much more it opens inside
+KEY_BODY = COUPLER_RIB_W + 0.4             # clear width behind the ledge
 KEY_PITCH = 19.2                           # leaves 2 mm walls between couplers
+SHELF_T, WALL_H = 3.0, 8.0                 # support under each coupler, and the walls between them
+KEY_Z = (HEIGHT - COUPLER_H) / 2           # underside of the couplers
 
 # Switch ports, scaled from a photo of the rack (UniFi Flex 2.5G 8): good to about 3 mm
 PORT_1, PORT_PITCH = -85.5, 14.0
 PORTS = [PORT_1 + i * PORT_PITCH for i in range(8)]
 # One row. The couplers are wider than the port pitch, so they can't all line up: start as far left as the
 # panel allows (3.4 mm of wall), which keeps the row as close to the ports as it goes.
-ROW = [(-EDGE + 3.4 + KEY_BODY / 2 + i * KEY_PITCH, HEIGHT / 2) for i in range(8)]
+ROW = [(-EDGE + 3.4 + KEY_BODY / 2 + i * KEY_PITCH, KEY_Z) for i in range(8)]
 
 
 def panel():
@@ -70,16 +81,44 @@ def add_tray(p, x0):
 
 
 def add_couplers(p, places):
-    """Openings for upright couplers, latch at the top."""
-    for x, z in places:
-        p -= box(x - KEY_W / 2, x + KEY_W / 2, -1, THICK_T + 1, z - KEY_H / 2, z + KEY_H / 2)
-        p -= box(x - KEY_BODY / 2, x + KEY_BODY / 2, KEY_LIP, THICK_T + 1, z - KEY_H / 2 - KEY_HOOK, z + KEY_H / 2 + KEY_LATCH)
+    """Snap-in sockets, with a shelf and side walls that carry each coupler along its full depth."""
+    x0, x1 = places[0][0] - KEY_BODY / 2 - 2, places[-1][0] + KEY_BODY / 2 + 2
+    lo, hi = KEY_Z - GAP, KEY_Z + COUPLER_H
+    under = lo - SHELF_T
+    s = box(x0, x1, THICK_T - 1, COUPLER_D, under, KEY_Z + WALL_H)
+    s = fillet([e for e in s.edges().filter_by(Axis.Y) if (e @ .5).Z < under + .1], 2)
+    p += s
+    for x, inward in ((x0, 1), ((x0 + x1) / 2 - 3, 1), (x1, -1)):
+        p += buttress(x, inward, 6, 2, 0, under, COUPLER_D - 1)
+    for x, _ in places:
+        w = (x - KEY_W / 2, x + KEY_W / 2)
+        p -= box(x - KEY_BODY / 2, x + KEY_BODY / 2, KEY_STOP, 60, lo, hi + 6)      # behind the ledge
+        p -= box(*w, KEY_STOP - LEDGE - .01, KEY_STOP + .01, lo, hi + LATCH_OPEN)   # through the ledge
+        p -= box(*w, KEY_LIP, KEY_STOP - LEDGE, lo - 1.8, hi + 5.6)                 # room for hook and latch
+        p -= box(*w, -1, KEY_LIP + .01, lo, hi + GAP + NOSE_ROOM)                             # front opening
+        slope = Plane.YZ * make_face(Polyline((0, hi + GAP + NOSE_ROOM), (KEY_LIP + .01, hi + GAP + NOSE_ROOM + NOSE_SLOPE), (KEY_LIP + .01, hi), (0, hi), close=True))
+        p -= Pos(w[0], 0, 0) * extrude(slope, KEY_W, dir=(1, 0, 0))                 # lets the nose tilt up going in
     return p
 
 
+def coupler(x, z, back=0.0):
+    """The coupler itself, seated against the ledge and moved `back` mm to the rear, latch arm pressed as seated."""
+    y = KEY_STOP - RIB_Y[0] + back
+    c = box(x - COUPLER_W / 2, x + COUPLER_W / 2, y, y + COUPLER_D, z, z + COUPLER_H)
+    c += box(x - COUPLER_RIB_W / 2, x + COUPLER_RIB_W / 2, y + RIB_Y[0], y + RIB_Y[1], z + .3, z + COUPLER_H - .3)
+    press = max(0, ARM[-1][1] - LATCH_OPEN + .05)
+    top = z + COUPLER_H
+    c += box(x - 5.2, x + 5.2, y + ARM_BLOCK[0], y + ARM_BLOCK[1], top, top + ARM_BLOCK[2])
+    for pts in ([(y + d, z + h) for d, h in HOOK], [(y + d, top + h - press) for d, h in ARM]):
+        c += Pos(x - 5.2, 0, 0) * extrude(Plane.YZ * make_face(Polyline(*pts, close=True)), 10.4, dir=(1, 0, 0))
+    return c
+
+
 def coupon():
-    """One coupler opening on its own, to test the fit before printing the panel."""
-    return add_couplers(box(-12, 12, 0, THICK_T, -13, 17), [(0, 0)])
+    """One complete socket cut out of the real panel, to test the snap fit before printing it all."""
+    x, z = ROW[3]
+    r = MOUNTS["patch-panel"]() & box(x - KEY_PITCH / 2 - 1, x + KEY_PITCH / 2 + 1, -1, 60, 5, 40)
+    return r.solids()[0] if len(r.solids()) == 1 else r
 
 
 MOUNTS = {
