@@ -15,6 +15,7 @@ BODY_W, BODY_D, BODY_R = 140.0, 133.0, 15.0
 POCKET_W, POCKET_R = 127.4, 25.2           # Mac is 127 x 127
 REAR_OPEN_W = 97.0
 PANEL_W, PANEL_T, THICK_W, THICK_T = 253.0, 3.0, 220.0, 10.0
+EAR_BLEND = 0.0                            # rounds the inside corner behind each ear; rails leave room for about 1
 HOLE_X, SLOT_W, SLOT_H = 118.5, 10.88, 6.0
 
 # --- 1.5U shelves: Mac top flush with the panel, all the spare height in the base ---
@@ -111,8 +112,12 @@ def build(panel_z0, panel_z1, holes, cx=None, ssd=False):
     body = cradle(cx - BODY_W / 2, cx + BODY_W / 2, BODY_D, BODY_R, 5, (0 if ssd else 15, right))
     body = lipped_rear(body, cx)
 
-    part = body + box(thick_cx - THICK_W / 2, thick_cx + THICK_W / 2, 0, THICK_T, panel_z0, panel_z1)
-    part += box(-PANEL_W / 2, PANEL_W / 2, 0, PANEL_T, panel_z0, panel_z1)
+    panel = box(thick_cx - THICK_W / 2, thick_cx + THICK_W / 2, 0, THICK_T, panel_z0, panel_z1)
+    panel += box(-PANEL_W / 2, PANEL_W / 2, 0, PANEL_T, panel_z0, panel_z1)
+    if EAR_BLEND:
+        panel = fillet([e for e in panel.edges().filter_by(Axis.Z) if abs((e @ .5).Y - PANEL_T) < .01
+                        and abs(abs((e @ .5).X - thick_cx) - THICK_W / 2) < .01], EAR_BLEND)
+    part = body + panel
     part -= Pos(cx, 63.5, FLOOR) * extrude(RectangleRounded(POCKET_W, POCKET_W, POCKET_R), panel_z1 - FLOOR + 5)
     if ssd:
         # tie the two cradle floors together; overlaps both rounded rims so no groove is left
