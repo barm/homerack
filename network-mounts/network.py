@@ -1,4 +1,4 @@
-"""1U mounts for an HDHomeRun Flex Duo and 8 UniFi Cat6A keystone couplers, styled like the Mac shelves.
+"""1U mounts for an HDHomeRun Flex Duo and 9 UniFi Cat6A keystone couplers, styled like the Mac shelves.
 
     uv run --python 3.12 --with build123d network.py
 
@@ -48,9 +48,9 @@ KEY_Z = (HEIGHT - COUPLER_H) / 2           # underside of the couplers
 # Switch ports, scaled from a photo of the rack (UniFi Flex 2.5G 8): good to about 3 mm
 PORT_1, PORT_PITCH = -85.5, 14.0
 PORTS = [PORT_1 + i * PORT_PITCH for i in range(8)]
-# One row. The couplers are wider than the port pitch, so they can't all line up: start as far left as the
+# One row: the 8 ports, then the switch's PoE input. The couplers are wider than the port pitch, so they can't all line up: start as far left as the
 # panel allows (3.4 mm of wall), which keeps the row as close to the ports as it goes.
-ROW = [(-EDGE + 3.4 + KEY_BODY / 2 + i * KEY_PITCH, KEY_Z) for i in range(8)]
+ROW = [(-EDGE + 3.4 + KEY_BODY / 2 + i * KEY_PITCH, KEY_Z) for i in range(9)]
 
 
 def panel():

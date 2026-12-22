@@ -41,8 +41,9 @@ Load each Mac from above before mounting the shelf over it.
 
 ## [network-mounts](network-mounts)
 
-1U mounts for an HDHomeRun Flex Duo and 8 UniFi Cat6A keystone couplers, as two separate panels. The couplers sit
-in a single row, as close to the ports of the switch below as their width allows.
+1U mounts for an HDHomeRun Flex Duo and 9 UniFi Cat6A keystone couplers, as two separate panels. The couplers sit
+in a single row, as close to the ports of the switch below as their width allows: ports 1 to 8,
+then the switch's PoE input.
 
 ![Preview](network-mounts/docs/preview.png)
 

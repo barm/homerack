@@ -57,9 +57,9 @@ def main():
         mid = 5
         cases += [("40 N pulling one plug forward", [load(ribs[mid], [0, -40., 0])]),
                   ("40 N pushing one plug in", [load(catch[mid], [0, 40., 0])]),
-                  ("80 N on all 8 cables", [load(m, [0, -10., 0]) for m in ribs]),
+                  ("90 N on all 9 cables", [load(m, [0, -10., 0]) for m in ribs]),
                   ("20 N down on one rear cable", [load(tail(places[mid]), [0, 0, -20.])]),
-                  ("40 N down across all rear cables", [load(tail(p), [0, 0, -5.]) for p in places])]
+                  ("45 N down across all rear cables", [load(tail(p), [0, 0, -5.]) for p in places])]
     steps = f.solve(wd, "s", (xyz, tets, fixed), [(f.merge(*(rest + l)) if rest + l else {}, True) for _, l in cases])
     ok = cKDTree(xyz[fixed]).query(xyz)[0] > 3
     mass = vol.sum() * f.RHO * 1e6
