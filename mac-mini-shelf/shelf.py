@@ -21,11 +21,11 @@ HOLE_X, SLOT_W, SLOT_H = 118.5, 10.88, 6.0
 # z = 0 is the bottom of the Mac's foot, which sits down in the round opening; the body rests
 # on FLOOR and its top is at z = 50, level with the walls and the panel as in the original.
 # Macs drop in from above, so load each one before mounting the shelf over it.
-MAC_GAP = 0.7                              # relief under the strip so it can't rub the Mac below
 INTAKES, INTAKE_PITCH = 3, 40.8           # openings below the Mac; their tops line up with its floor
 INTAKE_W, INTAKE_H = 32.8, 10.0
 RACK_OPENING = 221.0                       # between the rails, as measured; the standard says 222.25
-EAR_T, EAR_BLEND = 5.0, 1.0                # ear thickness, and the radius of the inside corner behind it
+EAR_T, EAR_BLEND = 4.0, 1.0                # ear thickness, and the radius of the inside corner behind it
+FACE_R = 3.0                               # rounds the four outer corners of the front face
 EAR_THICK_W = 218.0                        # thick section, narrowed so the radius still clears the rails
 RIB_END = 55.0                             # ribs under the walls taper to nothing here
 
@@ -42,7 +42,7 @@ SSD_GAP = 5.0                              # smallest air gap between the two cr
 
 U = 44.45
 UNIT_HOLES = (6.35, 22.225, 38.1)
-PANEL_GAP = 0.3                            # so stacked panels don't bind
+PANEL_GAP = 1.0                            # between stacked panels, so the upper one can't rub the Mac below
 
 
 def box(x0, x1, y0, y1, z0, z1):
@@ -105,7 +105,7 @@ def mac_centre(ssd):
     return cx
 
 
-def build(panel_z0, panel_z1, holes, cx=None, ssd=False, ear_t=PANEL_T, ear_blend=0.0, thick_w=THICK_W):
+def build(panel_z0, panel_z1, holes, cx=None, ssd=False, ear_t=PANEL_T, ear_blend=0.0, thick_w=THICK_W, face_r=0.0):
     """cx shifts the cradle on the panel; the original has it 1.5 mm off centre."""
     thick_cx = cx or 0.0
     cx = mac_centre(ssd) if cx is None else cx
@@ -119,6 +119,8 @@ def build(panel_z0, panel_z1, holes, cx=None, ssd=False, ear_t=PANEL_T, ear_blen
     if ear_blend:
         panel = fillet([e for e in panel.edges().filter_by(Axis.Z) if abs((e @ .5).Y - ear_t) < .01
                         and abs(abs((e @ .5).X - thick_cx) - thick_w / 2) < .01], ear_blend)
+    if face_r:
+        panel = fillet([e for e in panel.edges().filter_by(Axis.Y) if abs(abs((e @ .5).X) - PANEL_W / 2) < .01], face_r)
     part = body + panel
     part -= Pos(cx, 63.5, FLOOR) * extrude(RectangleRounded(POCKET_W, POCKET_W, POCKET_R), panel_z1 - FLOOR + 5)
     if ssd:
@@ -132,7 +134,6 @@ def build(panel_z0, panel_z1, holes, cx=None, ssd=False, ear_t=PANEL_T, ear_blen
         part -= opening
         part += box(cx - BODY_W / 2, cx + BODY_W / 2, 0, 6, panel_z0, FLOOR)
         part = add_ribs(part, cx, panel_z0, ssd)
-        part -= box(cx - 63.6, cx + 63.6, -1, THICK_T + 1, panel_z0 - 1, panel_z0 + MAC_GAP)
         # intakes through the strip, straight into the space under the Mac
         for i in range(INTAKES):
             x = cx + (i - (INTAKES - 1) / 2) * INTAKE_PITCH
@@ -206,7 +207,7 @@ LOWER = [BASE + h for h in RACK_HOLES if h < HALF - 3]
 UPPER = [BASE + h - HALF for h in RACK_HOLES if h > HALF + 3]
 ORIG = [12.0, 27.8, 43.8]
 
-EARS = dict(ear_t=EAR_T, ear_blend=EAR_BLEND, thick_w=EAR_THICK_W)
+EARS = dict(ear_t=EAR_T, ear_blend=EAR_BLEND, thick_w=EAR_THICK_W, face_r=FACE_R)
 
 VARIANTS = {
     "solo": dict(panel_z0=Z0, panel_z1=50, holes=ORIG),

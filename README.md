@@ -27,7 +27,7 @@ walls, and slow down between 107 and 127 mm for the flat span at the back of the
 | `solo-ssd`, `solo` | the original height, with and without the SSD |
 | `replica` | the original redrawn, for comparison |
 
-The 1.5U ears are 5 mm thick with a 1 mm radius behind them, 220 mm wide in all, to fit a rack
-measured at 221 mm between the rails. Use washers, and screws about 2 mm longer than for the original.
+The 1.5U ears are 4 mm thick with a 1 mm radius behind them, 220 mm wide in all, to fit a rack
+measured at 221 mm between the rails. Use washers, and screws about 1 mm longer than for the original.
 
 Load each Mac from above before mounting the shelf over it.

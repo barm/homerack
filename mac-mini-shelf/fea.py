@@ -1,7 +1,7 @@
 """3D stress model of a whole printed shelf: build123d solid -> gmsh (C3D10) -> CalculiX.
 
     uv run --python 3.12 --with build123d --with gmsh --with scipy --with quadprog fea.py MODEL [--h 5]
-    MODEL: original | original-blend | current | upper | no-tie | no-ribs | 4screws | ear3 | ear4
+    MODEL: original | original-blend | current | upper | no-tie | no-ribs | 4screws | ear3 | ear5
 
 Meshing and result helpers are copied from nc-miata/tools/fea.py.
 
