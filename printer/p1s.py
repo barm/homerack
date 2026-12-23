@@ -3,11 +3,12 @@
 # requires-python = ">=3.12"
 # dependencies = ["paho-mqtt>=2.1"]
 # ///
-"""Read the status and camera of a Bambu P1S over the local network, and switch its light.
+"""Watch and run a Bambu P1S over the local network.
 
-It can't start or change a print: in cloud mode the printer refuses those commands from anything but Bambu's own apps.
+Status, camera and light work in any mode. Printing, pausing and stopping need LAN Only Mode with Developer Mode on;
+in cloud mode the printer refuses them (error 0502-4007).
 """
-import argparse, hashlib, json, os, socket, ssl, struct, subprocess, sys, threading, time
+import argparse, ftplib, hashlib, json, os, re, socket, ssl, struct, subprocess, sys, threading, time, zipfile
 from pathlib import Path
 
 import paho.mqtt.client as mqtt
@@ -16,6 +17,7 @@ CONFIG = Path(os.environ.get("P1S_CONFIG", "~/.config/p1s/config.json")).expandu
 USER = "bblp"
 KEYCHAIN = ("bambu", "bambu-p1s-access-code")  # account, service
 MAX_FRAME = 10_000_000
+READY = ("IDLE", "FINISH", "FAILED")
 SETTLE = 5  # seconds of video to skip: the first frame can be left over from the last time the camera was used
 
 
@@ -54,7 +56,7 @@ def common_name(pem):
 
 
 def setup(a):
-    conf = dict(host=a.host, mqtt_port=a.mqtt_port, camera_port=a.camera_port)
+    conf = dict(host=a.host, mqtt_port=a.mqtt_port, camera_port=a.camera_port, ftp_port=a.ftp_port)
     conf["mqtt_cert"] = fetch_cert(a.host, a.mqtt_port)
     conf["serial"] = common_name(conf["mqtt_cert"])
     try:
@@ -128,6 +130,99 @@ def set_light(conf, mode, timeout):
 
 def light_is_on(p):
     return any(l.get("node") == "chamber_light" and l.get("mode") == "on" for l in p.get("lights_report", []))
+
+
+class FTPS(ftplib.FTP_TLS):
+    """FTP that is encrypted from the first byte, with the data connection reusing the login's TLS session."""
+    _sock = None
+
+    @property
+    def sock(self):
+        return self._sock
+
+    @sock.setter
+    def sock(self, v):
+        self._sock = self.context.wrap_socket(v) if v is not None and not isinstance(v, ssl.SSLSocket) else v
+
+    def ntransfercmd(self, cmd, rest=None):
+        conn, size = ftplib.FTP.ntransfercmd(self, cmd, rest)
+        return self.context.wrap_socket(conn, session=self.sock.session), size
+
+
+def upload(conf, path, name):
+    with FTPS(context=pinned(conf["mqtt_cert"])) as f:
+        f.connect(conf["host"], conf.get("ftp_port", 990), 30)
+        f.login(USER, access_code())
+        f.prot_p()
+        f.voidcmd("TYPE I")
+        with open(path, "rb") as src, f.transfercmd(f"STOR {name}") as conn:
+            while block := src.read(65536):
+                conn.sendall(block)
+            conn.shutdown(socket.SHUT_WR)  # end of file; closing before the printer confirms could cut the upload short
+            f.voidresp()
+        if (size := f.size(name)) != path.stat().st_size:
+            sys.exit(f"The upload is incomplete: {size} of {path.stat().st_size} bytes.")
+
+
+def command(conf, timeout, name, **args):
+    """Send a print command; exit if the printer refuses it."""
+    reply = ask(conf, timeout, {"print": {"sequence_id": "0", "command": name, **args}},
+                lambda m: m["print"] if m.get("print", {}).get("command") == name else None)
+    err = reply.get("err_code") or 0
+    if err == 0x05024007:
+        sys.exit("The printer refused: turn on LAN Only Mode and Developer Mode on its screen.")
+    if err or str(reply.get("result", "success")).lower() != "success":
+        sys.exit(f"The printer refused {name}: {reply.get('reason') or f'{err:08X}'}")
+
+
+def sliced(path):
+    """Filament type and grams of a one-plate, one-filament sliced project for a P1S."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            if [n for n in z.namelist() if n.endswith(".gcode")] != ["Metadata/plate_1.gcode"]:
+                sys.exit("This needs a sliced project with one plate, such as slice.py makes.")
+            info = z.read("Metadata/slice_info.config").decode()
+            model = json.loads(z.read("Metadata/project_settings.config")).get("printer_model")
+    except (zipfile.BadZipFile, KeyError) as e:
+        sys.exit(f"Not a sliced Bambu Studio project: {e}")
+    if model != "Bambu Lab P1S":
+        sys.exit(f"This was sliced for {model}, not a P1S.")
+    used = [dict(re.findall(r'(\w+)="([^"]*)"', t)) for t in re.findall(r"<filament ([^>]*)>", info)]
+    if len(used) != 1:
+        sys.exit(f"This uses {len(used)} filaments; only one is supported.")
+    return used[0]["type"], used[0].get("used_g", "?")
+
+
+def start(a):
+    conf, path = load(), Path(a.file)
+    kind, grams = sliced(path)
+    tray = "ABCD".index(a.slot[0]) * 4 + int(a.slot[1]) - 1
+    p = read_status(conf, a.timeout)
+    if p["gcode_state"] not in READY:
+        sys.exit(f"The printer is busy ({p['gcode_state'].lower()}).")
+    loaded = next((t for u in p.get("ams", {}).get("ams", []) for t in u.get("tray", [])
+                   if int(u["id"]) * 4 + int(t["id"]) == tray and t.get("tray_type")), None)
+    if not loaded or loaded["tray_type"] != kind:
+        sys.exit(f"{a.slot} holds {loaded['tray_type'] if loaded else 'nothing'}, but the file needs {kind}.")
+    print(f"{path.name}: {grams} g of {kind} from {a.slot} (#{loaded.get('tray_color', '')[:6]})")
+    if not a.plate_checked:
+        sys.exit("Not started. Look at a new picture first (camera --light): plate on, nothing on it. Then add --plate-checked.")
+    name = re.sub(r"[^A-Za-z0-9._-]", "_", path.name)
+    upload(conf, path, name)
+    command(conf, a.timeout, "project_file", param="Metadata/plate_1.gcode", url=f"file:///sdcard/{name}", file=name, md5="",
+            project_id="0", profile_id="0", task_id="0", subtask_id="0", subtask_name=path.stem, bed_type="auto", bed_levelling=True,
+            flow_cali=False, vibration_cali=True, layer_inspect=False, timelapse=False, use_ams=True, ams_mapping=[tray])
+    for _ in range(20):
+        p = read_status(conf, a.timeout)
+        if p["gcode_state"] not in READY and p.get("subtask_name") == path.stem:
+            return print("Started. Check the camera when the bed is up, then the first layers.")
+        time.sleep(3)
+    sys.exit("The printer took the job but hasn't started it. Check its screen.")
+
+
+def control(a):
+    command(load(), a.timeout, a.action)
+    print(f"Sent: {a.action}")
 
 
 def light(a):
@@ -213,6 +308,7 @@ def main():
     sub = ap.add_subparsers(required=True)
     s = sub.add_parser("setup", help="save the printer's address and certificate")
     s.add_argument("host"); s.add_argument("--mqtt-port", type=int, default=8883); s.add_argument("--camera-port", type=int, default=6000)
+    s.add_argument("--ftp-port", type=int, default=990)
     s.set_defaults(run=setup)
     s = sub.add_parser("status", help="show progress, temperatures and errors")
     s.add_argument("--json", action="store_true", help="everything the printer reports"); s.add_argument("--timeout", type=float, default=15)
@@ -224,10 +320,17 @@ def main():
     s = sub.add_parser("light", help="switch the chamber light")
     s.add_argument("mode", choices=["on", "off"]); s.add_argument("--timeout", type=float, default=15)
     s.set_defaults(run=light)
+    s = sub.add_parser("print", help="upload a sliced .3mf and print it")
+    s.add_argument("file"); s.add_argument("--slot", required=True, choices=[f"{u}{n}" for u in "ABCD" for n in range(1, 5)], help="AMS slot, such as A3")
+    s.add_argument("--plate-checked", action="store_true", help="you have just seen the plate on and empty; without this it only checks the file and slot")
+    s.add_argument("--timeout", type=float, default=15); s.set_defaults(run=start)
+    for name in ("pause", "resume", "stop"):
+        s = sub.add_parser(name, help=f"{name} the print")
+        s.add_argument("--timeout", type=float, default=15); s.set_defaults(run=control, action=name)
     a = ap.parse_args()
     try:
         a.run(a)
-    except (OSError, ssl.SSLError) as e:
+    except (OSError, EOFError, ftplib.Error) as e:
         sys.exit(f"Can't reach the printer: {e}")
 
 

@@ -63,8 +63,8 @@ uv run --python 3.12 ../mac-mini-shelf/slice.py out/patch-panel-print.stl --slow
 
 ## [printer](printer)
 
-`p1s.py` reads a Bambu P1S's status and camera over the local network. It can also switch
-the light, but can't start or change a print: in cloud mode the P1S refuses that from anything but Bambu's own apps (error 0502-4007). The access code (on the printer's screen) stays in the login keychain; `setup` saves the address and certificate.
+`p1s.py` runs a Bambu P1S over the local network: status, camera, light, and printing.
+Printing, pausing and stopping need LAN Only Mode and Developer Mode on the printer; in cloud mode it refuses them (error 0502-4007). The access code (on the printer's screen) stays in the login keychain; `setup` saves the address and certificate.
 
 ```bash
 security add-generic-password -a bambu -s bambu-p1s-access-code -w    # asks for the code
@@ -72,7 +72,12 @@ printer/p1s.py setup PRINTER_IP
 printer/p1s.py status            # --json for everything
 printer/p1s.py camera bed.jpg --light    # one picture, with the light on; may need LAN live view turned on
 printer/p1s.py light on
+printer/p1s.py print part.3mf --slot A4    # checks the sliced file and the filament; add --plate-checked to upload and start
+printer/p1s.py pause                       # or resume, stop
 uv run --python 3.12 printer/test_p1s.py    # tests, against a fake printer
 ```
 
-Tried on a P1S in cloud mode, on a separate IoT network that the Mac can reach. It works while the Mac is locked.
+Look at the plate before every print: it must be on, with nothing on it. The camera can't see it while the bed is down after a print.
+
+Tried on a P1S on a separate IoT network that the Mac can reach: status, camera, light, uploading, and a harmless print
+command. Starting, pausing and stopping a real print are only tested against the fake printer so far.
