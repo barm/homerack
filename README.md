@@ -2,6 +2,9 @@
 
 Printed parts for a 10-inch home rack.
 
+Ready-made print files (STL, STEP and sliced Bambu Studio 3MF) are on the
+[releases page](https://github.com/barm/homerack/releases).
+
 ## [mac-mini-shelf](mac-mini-shelf)
 
 Two M4 Mac minis, each with a UGREEN D700 SSD enclosure, in 3U.
@@ -56,4 +59,19 @@ uv run --python 3.12 --with build123d --with shapely check.py             # fit,
 uv run --python 3.12 ../mac-mini-shelf/slice.py out/patch-panel-print.stl --slow 0
 ```
 
-Print `coupler-test` first: the hook and latch were scaled from Ubiquiti's picture, not measured.
+`coupler-test` is one socket, for trying a coupler before printing the panel. The fit is confirmed in PETG on a P1S.
+
+## [printer](printer)
+
+`p1s.py` reads a Bambu P1S's status and camera over the local network. It is read-only and works with the printer in cloud mode or
+LAN mode. The access code (on the printer's screen) stays in the login keychain; `setup` saves the address and certificate.
+
+```bash
+security add-generic-password -a bambu -s bambu-p1s-access-code -w    # asks for the code
+printer/p1s.py setup PRINTER_IP
+printer/p1s.py status            # --json for everything
+printer/p1s.py camera bed.jpg    # one picture; may need LAN live view turned on
+uv run --python 3.12 printer/test_p1s.py    # tests, against a fake printer
+```
+
+Not yet tried on a real printer.
