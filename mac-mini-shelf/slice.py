@@ -32,10 +32,13 @@ def footprint(stl):
     return [max(max(t[k::3]) for t in v) - min(min(t[k::3]) for t in v) for k in (0, 1)]
 
 
-def move(model, dx, dy):
-    """Shift the one object in a project's 3dmodel.model by dx, dy mm."""
+def place(model, dx, dy):
+    """Put the one object in a project's 3dmodel.model dx, dy mm from the middle of the plate.
+
+    Bambu Studio's own arranger leaves parts that nearly fill the plate off it."""
+    cx, cy = map(float, re.search(r'<component [^>]*transform="([^"]+)"', model)[1].split()[9:11])
     def f(m):
-        t = m[2].split(); t[9], t[10] = f"{float(t[9]) + dx:g}", f"{float(t[10]) + dy:g}"
+        t = m[2].split(); t[9], t[10] = f"{BED / 2 + dx - cx:g}", f"{BED / 2 + dy - cy:g}"
         return m[1] + " ".join(t) + m[3]
     out, n = re.subn(r'(<item [^>]*transform=")([^"]+)(")', f, model)
     assert n == 1, f"expected one object on the plate, found {n}"
@@ -49,7 +52,7 @@ def add_bands(src, dst, bands, at=(0, 0)):
     with zipfile.ZipFile(src) as zi, zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zo:
         for n in zi.namelist():
             data = zi.read(n)
-            zo.writestr(n, move(data.decode(), *at) if n == "3D/3dmodel.model" else data)
+            zo.writestr(n, place(data.decode(), *at) if n == "3D/3dmodel.model" else data)
         zo.writestr("Metadata/layer_config_ranges.xml", f'<?xml version="1.0" encoding="utf-8"?>\n<objects><object id="1">{xml}</object></objects>')
 
 
@@ -77,6 +80,7 @@ def main():
     ap.add_argument("--slow", type=float, default=50, help="top speed in the slow band, mm/s; 0 for no slow band")
     ap.add_argument("--at", type=float, nargs=2, default=(0, 0), metavar=("X", "Y"),
                     help="mm right and back from the middle of the plate, to print on a fresh spot")
+    ap.add_argument("--support", action="store_true", help="add tree supports, standing on the plate only")
     a = ap.parse_args()
     for size, off, side in zip(footprint(a.stl), a.at, ("left or right", "front or back")):
         room = BED / 2 - (FRONT if side == "front or back" and off < 0 else EDGE) - size / 2
@@ -101,6 +105,9 @@ def main():
             capture_output=True, text=True)
         run("--arrange", "1", "--export-3mf", "made.3mf", str(Path(a.stl).resolve()))
         add_bands(d / "made.3mf", d / "bands.3mf", ranges, a.at)
+        if a.support:                      # only now: a full-width part doesn't fit the arranger's margins with supports on
+            process |= dict(enable_support="1", support_type="tree(auto)", support_on_build_plate_only="1")
+            files["process"].write_text(json.dumps(process))
         r = run("--arrange", "0", "--slice", "0", "--export-3mf", "sliced.3mf", str(d / "bands.3mf"))
         if r.returncode or not (d / "sliced.3mf").exists():
             raise SystemExit(f"slicing failed ({r.returncode})\n{(d / 'result.json').read_text()[:600] if (d / 'result.json').exists() else r.stderr[-1500:]}")
