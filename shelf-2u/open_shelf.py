@@ -12,18 +12,18 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "mac-mini-shelf"))
 from build123d import *
 from shelf import (EAR_BLEND, EAR_T, EAR_THICK_W, FACE_R, HOLE_X, PANEL_GAP, PANEL_W, SLOT_H, SLOT_W, THICK_T, U,
-                   UNIT_HOLES, box, stadium_y)
+                   UNIT_HOLES, box)
 
 UNITS = 2
 HEIGHT = UNITS * U - PANEL_GAP
 EDGE = EAR_THICK_W / 2
-DEPTH, WALL, FLOOR = 248.0, 3.0, 8.0       # DEPTH is overall; the floor is thick for stiffness, and mostly infill
+DEPTH, WALL, FLOOR = 248.0, 2.2, 8.0       # DEPTH is overall. WALL is five lines wide, so it prints solid; the floor is
+                                           # thick for stiffness and mostly infill
 BACK_H = 48.0                              # height of the back wall, floor included; the side walls slope down to it
 CORNER_R = 18.0                            # rounds the two back corners, outside; the inside follows
 FOOT_R = 5.0                               # rounds the inside corner between floor and walls
 INSIDE_W, INSIDE_D = 2 * (EDGE - WALL), DEPTH - WALL
-SLOTS, ROWS, SLOT_PITCH, VENT_W = 5, 2, 40.0, 20.0
-ROW_GAP, FRONT_GAP, BACK_GAP = 22.0, 32.0, 16.0        # solid floor between and around the two rows of slots
+BEVEL, BEVEL_R = 2.5, 4.0                  # 45 degrees round the bottom, so it needs no support, curving into the walls
 CABLE_W, CABLE_H = 50.0, 24.0              # opening in the back wall
 VENTS = (42.0, 60.0, 78.0)                 # smaller ones either side of it
 
@@ -39,15 +39,15 @@ def shelf():
     p = extrude(plan(2 * EDGE, 0, DEPTH, CORNER_R), HEIGHT) + ears
     p = fillet([e for e in p.edges().filter_by(Axis.Z) if abs((e @ .5).Y - EAR_T) < .01 and abs(abs((e @ .5).X) - EDGE) < .01], EAR_BLEND)
     p = fillet([e for e in p.edges().filter_by(Axis.Y) if abs(abs((e @ .5).X) - PANEL_W / 2) < .01], FACE_R)
+    outline = lambda z: [
+        e for e in p.edges() if abs(e.bounding_box().min.Z - z) < .01 and abs(e.bounding_box().max.Z - z) < .01
+        and (e @ .5).Y > EAR_T + .01 and abs((e @ .5).X) <= EDGE + EAR_BLEND]
+    p = chamfer(outline(0), BEVEL)
+    p = fillet(outline(BEVEL), BEVEL_R)
     inside = Pos(0, 0, FLOOR) * extrude(plan(INSIDE_W, -20, INSIDE_D, CORNER_R - WALL), HEIGHT)
     p -= fillet([e for e in inside.edges().group_by(Axis.Z)[0] if (e @ .5).Y > -19], FOOT_R)
     slope = Polyline((THICK_T + 8, HEIGHT + 1), (THICK_T + 8, HEIGHT), (DEPTH - CORNER_R, BACK_H), (DEPTH + 1, BACK_H), (DEPTH + 1, HEIGHT + 1), close=True)
     p -= Pos(-EDGE - 1, 0, 0) * extrude(Plane.YZ * make_face(slope), 2 * EDGE + 2, dir=(1, 0, 0))
-    length = (DEPTH - FRONT_GAP - BACK_GAP - (ROWS - 1) * ROW_GAP) / ROWS
-    for r in range(ROWS):
-        y0 = FRONT_GAP + r * (length + ROW_GAP)
-        for i in range(SLOTS):
-            p -= Pos((i - (SLOTS - 1) / 2) * SLOT_PITCH, 0, -1) * stadium_y(VENT_W, y0, y0 + length, FLOOR + 2)
     through = lambda x, z, sketch: Pos(x, DEPTH, z) * Rot(90, 0, 0) * extrude(sketch, 2 * WALL, both=True)
     mid = FLOOR + 3 + CABLE_H / 2          # low enough for a plug in something lying on the floor
     p -= through(0, mid, RectangleRounded(CABLE_W, CABLE_H, 11))

@@ -25,6 +25,10 @@ def preset(kind, name):
     return base | d
 
 
+# Inland PETG+ High-Speed, black: Micro Center asks for 230-250 C and an 80 C plate; Bambu's generic PETG is 255 and 70
+PETG = dict(nozzle_temperature=["250"], nozzle_temperature_initial_layer=["250"], textured_plate_temp=["80"], textured_plate_temp_initial_layer=["80"])
+
+
 def footprint(stl):
     """Width and depth on the bed of a binary STL, mm."""
     data = Path(stl).read_bytes(); n = struct.unpack_from("<I", data, 80)[0]
@@ -56,7 +60,7 @@ def add_bands(src, dst, bands, at=(0, 0)):
         zo.writestr("Metadata/layer_config_ranges.xml", f'<?xml version="1.0" encoding="utf-8"?>\n<objects><object id="1">{xml}</object></objects>')
 
 
-def mark_changed(src, dst, keys):
+def mark_changed(src, dst, keys, filament_keys):
     """List our changes to the preset in the project; Bambu Studio resets any setting that isn't listed when it opens it."""
     with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as b:
         for i in a.infolist():
@@ -64,7 +68,8 @@ def mark_changed(src, dst, keys):
             if i.filename == "Metadata/project_settings.config":
                 c = json.loads(data)
                 known = c["different_settings_to_system"]
-                known[0] = ";".join(sorted(set(filter(None, known[0].split(";"))) | {k for k in keys if k in c and k not in ("from", "inherits")}))
+                for i_known, changed in enumerate((keys, filament_keys)):          # the list is process, filament, printer
+                    known[i_known] = ";".join(sorted(set(filter(None, known[i_known].split(";"))) | {k for k in changed if k in c and k not in ("from", "inherits")}))
                 data = json.dumps(c, indent=4).encode()
             b.writestr(i, data)
 
@@ -90,6 +95,7 @@ def main():
     base = preset("process", a.process)
     process = base | dict(wall_loops=str(a.walls), sparse_infill_density=f"{a.infill}%",
         sparse_infill_pattern="gyroid", enable_support="0", brim_type="no_brim", curr_bed_type="Textured PEI Plate")
+    filament = PETG if a.filament == "Generic PETG" else {}
     ranges = [(0, a.solid, dict(sparse_infill_density="100%", sparse_infill_pattern="zig-zag"))] if a.solid else []
     if a.slow:
         cap = {k: ",".join(f"{min(float(x), a.slow):g}" if "%" not in x and float(x) > 0 else x
@@ -97,7 +103,7 @@ def main():
         ranges.append((107, 127, cap))
     with tempfile.TemporaryDirectory() as d:
         d = Path(d); files = {}
-        for kind, n, p in (("machine", a.printer, preset("machine", a.printer)), ("process", a.process, process), ("filament", a.filament, preset("filament", a.filament))):
+        for kind, n, p in (("machine", a.printer, preset("machine", a.printer)), ("process", a.process, process), ("filament", a.filament, preset("filament", a.filament) | filament)):
             p.pop("inherits", None); p["from"] = "system"; files[kind] = d / f"{kind}.json"; files[kind].write_text(json.dumps(p))
         run = lambda *args: subprocess.run(
             [BAMBU, "--datadir", str(d / "data"), "--load-settings", f"{files['machine']};{files['process']}",
@@ -114,7 +120,7 @@ def main():
         z = zipfile.ZipFile(d / "sliced.3mf")
         gcode = z.read(next(n for n in z.namelist() if n.endswith(".gcode"))).decode()
         info = z.read("Metadata/slice_info.config").decode()
-        mark_changed(d / "sliced.3mf", out / f"{name}.3mf", [k for k in process if process[k] != base.get(k)])
+        mark_changed(d / "sliced.3mf", out / f"{name}.3mf", [k for k in process if process[k] != base.get(k)], filament)
     get = lambda pat, s: (re.search(pat, s) or [None, "?"])[1]
     print(json.dumps(dict(name=name, walls=a.walls, infill=a.infill, solid=a.solid, slow=a.slow, at=list(a.at),
                           grams=get(r'key="weight" value="([^"]+)"', info), seconds=get(r'key="prediction" value="([^"]+)"', info),
