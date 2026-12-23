@@ -3,9 +3,9 @@
 # requires-python = ">=3.12"
 # dependencies = ["paho-mqtt>=2.1"]
 # ///
-"""Read the status and camera of a Bambu P1S over the local network.
+"""Read the status and camera of a Bambu P1S over the local network, and switch its light.
 
-Read-only: the one message it sends asks the printer to report its status.
+It can't start or change a print: in cloud mode the printer refuses those commands from anything but Bambu's own apps.
 """
 import argparse, hashlib, json, os, socket, ssl, struct, subprocess, sys, threading, time
 from pathlib import Path
@@ -16,6 +16,7 @@ CONFIG = Path(os.environ.get("P1S_CONFIG", "~/.config/p1s/config.json")).expandu
 USER = "bblp"
 KEYCHAIN = ("bambu", "bambu-p1s-access-code")  # account, service
 MAX_FRAME = 10_000_000
+SETTLE = 5  # seconds of video to skip: the first frame can be left over from the last time the camera was used
 
 
 def access_code():
@@ -72,7 +73,8 @@ def load():
     return json.loads(CONFIG.read_text())
 
 
-def read_status(conf, timeout):
+def ask(conf, timeout, request, answer):
+    """Send one request; return the first result that answer(message) gives for the printer's replies."""
     done, out = threading.Event(), {}
 
     def on_connect(c, _, flags, reason, props):
@@ -82,12 +84,12 @@ def read_status(conf, timeout):
         c.subscribe(f"device/{conf['serial']}/report")
 
     def on_subscribe(c, *_):
-        c.publish(f"device/{conf['serial']}/request", json.dumps({"pushing": {"sequence_id": "0", "command": "pushall"}}))
+        c.publish(f"device/{conf['serial']}/request", json.dumps(request))
 
     def on_message(c, _, msg):
-        p = json.loads(msg.payload).get("print", {})
-        out.setdefault("print", {}).update(p)
-        if "gcode_state" in p and "bed_temper" in p:  # the full report; the others are small updates
+        found = answer(json.loads(msg.payload))
+        if found is not None and "found" not in out:
+            out["found"] = found
             done.set()
 
     c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
@@ -101,8 +103,36 @@ def read_status(conf, timeout):
     if "error" in out:
         sys.exit(out["error"])
     if not ok:
-        sys.exit("Connected, but the printer sent no full status in time.")
-    return out["print"]
+        sys.exit("Connected, but the printer didn't answer in time.")
+    return out["found"]
+
+
+def read_status(conf, timeout):
+    got = {}
+
+    def full(m):
+        p = m.get("print", {})
+        got.update(p)
+        return got if "gcode_state" in p and "bed_temper" in p else None  # the others are small updates
+
+    return ask(conf, timeout, {"pushing": {"sequence_id": "0", "command": "pushall"}}, full)
+
+
+def set_light(conf, mode, timeout):
+    reply = ask(conf, timeout, {"system": dict(sequence_id="0", command="ledctrl", led_node="chamber_light", led_mode=mode,
+                                               led_on_time=500, led_off_time=500, loop_times=0, interval_time=0)},
+                lambda m: m["system"] if m.get("system", {}).get("command") == "ledctrl" and "result" in m["system"] else None)
+    if reply["result"].lower() != "success":
+        sys.exit(f"The printer refused to switch the light: {reply.get('reason') or reply['result']}")
+
+
+def light_is_on(p):
+    return any(l.get("node") == "chamber_light" and l.get("mode") == "on" for l in p.get("lights_report", []))
+
+
+def light(a):
+    set_light(load(), a.mode, a.timeout)
+    print(f"Light {a.mode}")
 
 
 def slot(p):
@@ -127,6 +157,7 @@ def status(a):
             ("Nozzle", f"{p.get('nozzle_temper', 0):.0f} / {p.get('nozzle_target_temper', 0):.0f} °C"),
             ("Bed", f"{p['bed_temper']:.0f} / {p.get('bed_target_temper', 0):.0f} °C"),
             ("Filament", slot(p)),
+            ("Light", "on" if light_is_on(p) else "off"),
             ("Error", f"{p['print_error']:08X}" if p.get("print_error") else None),
             ("Alerts", len(p["hms"]) if p.get("hms") else None)]
     for k, v in rows:
@@ -148,18 +179,33 @@ def camera(a):
     conf = load()
     if "camera_cert" not in conf:
         sys.exit("The camera port didn't answer during setup. Turn on LAN live view on the printer, then run setup again.")
-    login = struct.pack("<IIII32s32s", 0x40, 0x3000, 0, 0, USER.encode(), access_code().encode())
-    with socket.create_connection((conf["host"], conf["camera_port"]), a.timeout) as raw, pinned(conf["camera_cert"]).wrap_socket(raw) as s:
-        s.sendall(login)
-        size = struct.unpack("<I", read_exact(s, 16)[:4])[0]
-        if not 0 < size < MAX_FRAME:
-            sys.exit(f"Unexpected camera reply (size {size}).")
-        jpg = read_exact(s, size)
-    if jpg[:2] != b"\xff\xd8" or jpg[-2:] != b"\xff\xd9":
-        sys.exit("The camera reply isn't a complete JPEG.")
+    lit = a.light and not light_is_on(read_status(conf, a.timeout))
+    try:
+        if lit:
+            set_light(conf, "on", a.timeout)
+        jpg = picture(conf, a.timeout)
+    finally:
+        if lit:
+            set_light(conf, "off", a.timeout)
     out = Path(a.out or time.strftime("p1s-%Y%m%d-%H%M%S.jpg"))
     out.write_bytes(jpg)
     print(out.resolve())
+
+
+def picture(conf, timeout):
+    login = struct.pack("<IIII32s32s", 0x40, 0x3000, 0, 0, USER.encode(), access_code().encode())
+    with socket.create_connection((conf["host"], conf["camera_port"]), timeout) as raw, pinned(conf["camera_cert"]).wrap_socket(raw) as s:
+        s.sendall(login)
+        start, frames = time.monotonic(), 0
+        while frames < 2 or time.monotonic() - start < SETTLE:
+            size = struct.unpack("<I", read_exact(s, 16)[:4])[0]
+            if not 0 < size < MAX_FRAME:
+                sys.exit(f"Unexpected camera reply (size {size}).")
+            jpg = read_exact(s, size)
+            frames += 1
+    if jpg[:2] != b"\xff\xd8" or jpg[-2:] != b"\xff\xd9":
+        sys.exit("The camera reply isn't a complete JPEG.")
+    return jpg
 
 
 def main():
@@ -173,7 +219,11 @@ def main():
     s.set_defaults(run=status)
     s = sub.add_parser("camera", help="save one picture from the camera")
     s.add_argument("out", nargs="?"); s.add_argument("--timeout", type=float, default=15)
+    s.add_argument("--light", action="store_true", help="switch the light on for the picture if it's off")
     s.set_defaults(run=camera)
+    s = sub.add_parser("light", help="switch the chamber light")
+    s.add_argument("mode", choices=["on", "off"]); s.add_argument("--timeout", type=float, default=15)
+    s.set_defaults(run=light)
     a = ap.parse_args()
     try:
         a.run(a)

@@ -1,13 +1,14 @@
 """Run p1s.py against a fake printer on localhost: uv run --python 3.12 test_p1s.py"""
-import json, os, socket, ssl, struct, subprocess, sys, tempfile, threading
+import json, os, socket, ssl, struct, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 
 HERE, CODE, SERIAL = Path(__file__).parent, "testcode", "01P00TEST"
 JPG = b"\xff\xd8" + bytes(50_000) + b"\xff\xd9"
+OLD = b"\xff\xd8old" + bytes(9_000) + b"\xff\xd9"
 REPORT = {"print": {"gcode_state": "RUNNING", "subtask_name": "coupler-test", "mc_percent": 12, "layer_num": 9, "total_layer_num": 156,
     "mc_remaining_time": 30, "nozzle_temper": 254.8, "nozzle_target_temper": 255, "bed_temper": 70, "bed_target_temper": 70,
     "ams": {"tray_now": "3", "ams": [{"id": "0", "tray": [{"id": "3", "tray_type": "PETG", "tray_color": "DDF478FF"}]}]}}}
-seen = []
+seen, led = [], []
 
 
 def cert(d, name):
@@ -62,6 +63,10 @@ def mqtt(s):
         elif kind == 3:
             n = struct.unpack(">H", body[:2])[0]; seen.append((body[2:2 + n].decode(), json.loads(body[2 + n:])))
             t = f"device/{SERIAL}/report".encode()
+            req = seen[-1][1]
+            if "system" in req:
+                led.append(req["system"]["led_mode"]); reply = {"system": req["system"] | {"result": "success"}}
+                send(s, 0x30, struct.pack(">H", len(t)) + t + json.dumps(reply).encode()); continue
             for m in ({"print": {"wifi_signal": "-50dBm"}}, REPORT): send(s, 0x30, struct.pack(">H", len(t)) + t + json.dumps(m).encode())
         elif kind == 14: return
 
@@ -69,7 +74,10 @@ def mqtt(s):
 def camera(s):
     b = exact(s, 80)
     if b[16:48].rstrip(b"\0") == b"bblp" and b[48:].rstrip(b"\0") == CODE.encode():
-        s.sendall(struct.pack("<IIII", len(JPG), 0, 1, 0) + JPG)
+        start = time.monotonic()
+        while True:  # an old frame first and for a while, then current ones, as the P1S does
+            f = OLD if time.monotonic() - start < 2 else JPG
+            s.sendall(struct.pack("<IIII", len(f), 0, 1, 0) + f); time.sleep(0.5)
 
 
 with tempfile.TemporaryDirectory() as d:
@@ -91,7 +99,9 @@ with tempfile.TemporaryDirectory() as d:
     r = p1s("status"); check("status", r[0] == 0 and "layer 9 of 156" in r[1] and "A4 PETG #DDF478" in r[1] and "255 / 255" in r[1], r); print(r[1])
     check("only asks for status", seen == [(f"device/{SERIAL}/request", {"pushing": {"sequence_id": "0", "command": "pushall"}})], seen)
     r = p1s("status", "--json"); check("json", json.loads(r[1])["wifi_signal"] == "-50dBm", r)
-    r = p1s("camera", "x.jpg"); check("camera", r[0] == 0 and (d / "x.jpg").read_bytes() == JPG, r)
+    r = p1s("camera", "x.jpg"); check("camera skips old frames", r[0] == 0 and (d / "x.jpg").read_bytes() == JPG, r)
+    r = p1s("light", "on"); check("light", r[0] == 0 and led == ["on"], r); led.clear()
+    r = p1s("camera", "l.jpg", "--light"); check("camera with light", r[0] == 0 and (d / "l.jpg").read_bytes() == JPG and led == ["on", "off"], (r, led))
     r = p1s("status", code="wrong"); check("wrong code, status", r[0] and "refused" in r[2], r)
     r = p1s("camera", "y.jpg", code="wrong"); check("wrong code, camera", r[0] and "closed" in r[2] and not (d / "y.jpg").exists(), r)
     state["ctx"] = other; n = len(seen)
