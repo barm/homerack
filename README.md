@@ -74,4 +74,4 @@ printer/p1s.py camera bed.jpg    # one picture; may need LAN live view turned on
 uv run --python 3.12 printer/test_p1s.py    # tests, against a fake printer
 ```
 
-Not yet tried on a real printer.
+Tried on a P1S in cloud mode, on a separate IoT network that the Mac can reach. It works while the Mac is locked.
