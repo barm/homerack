@@ -18,7 +18,7 @@ EDGE = EAR_THICK_W / 2
 
 # HDHomeRun Flex Duo, measured with calipers; the height includes 0.5 mm feet
 HDHR_W, HDHR_D, HDHR_H = 97.0, 97.0, 19.5
-CLEAR, WALL, LIP = 0.8, 4.0, 3.0
+CLEAR, WALL, LIP = 0.4, 4.0, 3.0             # clearance is the total, so 0.2 mm a side
 TRAY_T = 5.0                               # floor thickness
 TRAY_W = HDHR_W + CLEAR + 2 * WALL
 TRAY_Z = (HEIGHT - HDHR_H) / 2 - TRAY_T    # underside; centres the device in the panel
