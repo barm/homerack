@@ -27,6 +27,9 @@ walls, 15% gyroid. Slow down between 107 and 127 mm for the flat span at the bac
 uv run --python 3.12 slice.py out/duo-lower-ssd-print.stl
 ```
 
+`--at X Y` moves the part right and back from the middle of the plate, in mm. Use a different spot each time so the plate
+wears evenly: 1U panels fit at `--at 0 -75`, `0 -25`, `0 25` and `0 75`.
+
 | File | What it is |
 |---|---|
 | `duo-lower-ssd`, `duo-upper-ssd` | the 1.5U pair; they differ only in their screw holes |
@@ -38,3 +41,19 @@ The 1.5U ears are 4 mm thick with a 1 mm radius behind them, 220 mm wide in all,
 measured at 221 mm between the rails. Use washers, and screws about 1 mm longer than for the original.
 
 Load each Mac from above before mounting the shelf over it.
+
+## [network-mounts](network-mounts)
+
+1U mounts for an HDHomeRun Flex Duo and 9 UniFi Cat6A keystone couplers, as two separate panels. The couplers sit
+in a single row, centred over ports 1 to 8 of the switch below, with one more for its PoE input.
+
+![Preview](network-mounts/docs/preview.png)
+
+```bash
+cd network-mounts
+uv run --python 3.12 --with build123d network.py                          # STEP and STL files in out/
+uv run --python 3.12 --with build123d --with shapely check.py             # fit, lock and insertion checks
+uv run --python 3.12 ../mac-mini-shelf/slice.py out/patch-panel-print.stl --slow 0
+```
+
+Print `coupler-test` first: the hook and latch were scaled from Ubiquiti's picture, not measured.

@@ -1,7 +1,7 @@
 """3D stress model of a whole printed shelf: build123d solid -> gmsh (C3D10) -> CalculiX.
 
     uv run --python 3.12 --with build123d --with gmsh --with scipy --with quadprog fea.py MODEL [--h 5]
-    MODEL: original | original-blend | current | upper | no-tie | no-ribs | 4screws | ear3 | ear5
+    MODEL: original | original-blend | current | upper | upper-no-ssd | no-tie | no-ribs | 4screws | ear3 | ear5
 
 Meshing and result helpers are copied from nc-miata/tools/fea.py.
 
@@ -195,6 +195,9 @@ def geometry(model):
     if model.startswith("original"):
         v = dict(s.VARIANTS["solo"], ear_blend=s.EAR_BLEND if "blend" in model else 0.0)
         return s.build(**v), v["holes"], 0.0, False, s.PANEL_T
+    if model == "upper-no-ssd":
+        v = s.VARIANTS["duo-upper"]
+        return s.build(**v), v["holes"], s.mac_centre(False), False, v["ear_t"]
     v = dict(s.VARIANTS["duo-upper-ssd" if model == "upper" else "duo-lower-ssd"])
     if model.startswith("ear"):
         v["ear_t"] = float(model[3:])

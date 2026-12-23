@@ -5,10 +5,11 @@
 Needs `bambu-studio` (nix-public#bambu-studio), or its path in BAMBU. The project prints
 slowly through the flat span at the back of the Mac's opening, and --solid can make the front panel solid.
 """
-import argparse, json, os, re, shutil, subprocess, tempfile, zipfile
+import argparse, json, os, re, shutil, struct, subprocess, tempfile, zipfile
 from pathlib import Path
 
 BAMBU = os.environ.get("BAMBU") or shutil.which("bambu-studio")
+BED, EDGE, FRONT = 256, 20, 30              # P1S plate, and the margins a moved part keeps: the rim is cooler, and the cutter needs the front corner
 SPEEDS = ("outer_wall_speed", "inner_wall_speed", "sparse_infill_speed", "internal_solid_infill_speed",
           "top_surface_speed", "gap_infill_speed", "bridge_speed", "overhang_1_4_speed", "overhang_2_4_speed",
           "overhang_3_4_speed", "overhang_4_4_speed")
@@ -24,14 +25,45 @@ def preset(kind, name):
     return base | d
 
 
-def add_bands(src, dst, bands):
-    """Copy a project, adding height range modifiers (from, to, settings) to its one object."""
+def footprint(stl):
+    """Width and depth on the bed of a binary STL, mm."""
+    data = Path(stl).read_bytes(); n = struct.unpack_from("<I", data, 80)[0]
+    v = [struct.unpack_from("<9f", data, 96 + 50 * i) for i in range(n)]
+    return [max(max(t[k::3]) for t in v) - min(min(t[k::3]) for t in v) for k in (0, 1)]
+
+
+def move(model, dx, dy):
+    """Shift the one object in a project's 3dmodel.model by dx, dy mm."""
+    def f(m):
+        t = m[2].split(); t[9], t[10] = f"{float(t[9]) + dx:g}", f"{float(t[10]) + dy:g}"
+        return m[1] + " ".join(t) + m[3]
+    out, n = re.subn(r'(<item [^>]*transform=")([^"]+)(")', f, model)
+    assert n == 1, f"expected one object on the plate, found {n}"
+    return out
+
+
+def add_bands(src, dst, bands, at=(0, 0)):
+    """Copy a project, moving its one object and adding height range modifiers (from, to, settings) to it."""
     xml = "".join(f'<range min_z="{a}" max_z="{b}"><option opt_key="layer_height">0.2</option>'
                   + "".join(f'<option opt_key="{k}">{v}</option>' for k, v in o.items()) + "</range>" for a, b, o in bands)
     with zipfile.ZipFile(src) as zi, zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zo:
         for n in zi.namelist():
-            zo.writestr(n, zi.read(n))
+            data = zi.read(n)
+            zo.writestr(n, move(data.decode(), *at) if n == "3D/3dmodel.model" else data)
         zo.writestr("Metadata/layer_config_ranges.xml", f'<?xml version="1.0" encoding="utf-8"?>\n<objects><object id="1">{xml}</object></objects>')
+
+
+def mark_changed(src, dst, keys):
+    """List our changes to the preset in the project; Bambu Studio resets any setting that isn't listed when it opens it."""
+    with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as b:
+        for i in a.infolist():
+            data = a.read(i)
+            if i.filename == "Metadata/project_settings.config":
+                c = json.loads(data)
+                known = c["different_settings_to_system"]
+                known[0] = ";".join(sorted(set(filter(None, known[0].split(";"))) | {k for k in keys if k in c and k not in ("from", "inherits")}))
+                data = json.dumps(c, indent=4).encode()
+            b.writestr(i, data)
 
 
 def main():
@@ -43,9 +75,16 @@ def main():
     ap.add_argument("--walls", type=int, default=3); ap.add_argument("--infill", type=int, default=15)
     ap.add_argument("--solid", type=float, default=0, help="height printed solid from the bed, mm")
     ap.add_argument("--slow", type=float, default=50, help="top speed in the slow band, mm/s; 0 for no slow band")
+    ap.add_argument("--at", type=float, nargs=2, default=(0, 0), metavar=("X", "Y"),
+                    help="mm right and back from the middle of the plate, to print on a fresh spot")
     a = ap.parse_args()
+    for size, off, side in zip(footprint(a.stl), a.at, ("left or right", "front or back")):
+        room = BED / 2 - (FRONT if side == "front or back" and off < 0 else EDGE) - size / 2
+        if off and abs(off) > room:
+            raise SystemExit(f"--at: this part can move at most {max(room, 0):.0f} mm {side}")
     out = Path(a.out).resolve(); out.mkdir(exist_ok=True); name = Path(a.stl).stem.removesuffix("-print")
-    process = preset("process", a.process) | dict(wall_loops=str(a.walls), sparse_infill_density=f"{a.infill}%",
+    base = preset("process", a.process)
+    process = base | dict(wall_loops=str(a.walls), sparse_infill_density=f"{a.infill}%",
         sparse_infill_pattern="gyroid", enable_support="0", brim_type="no_brim", curr_bed_type="Textured PEI Plate")
     ranges = [(0, a.solid, dict(sparse_infill_density="100%", sparse_infill_pattern="zig-zag"))] if a.solid else []
     if a.slow:
@@ -61,16 +100,16 @@ def main():
              "--load-filaments", str(files["filament"]), "--orient", "0", "--ensure-on-bed", "--outputdir", str(d), *args],
             capture_output=True, text=True)
         run("--arrange", "1", "--export-3mf", "made.3mf", str(Path(a.stl).resolve()))
-        add_bands(d / "made.3mf", d / "bands.3mf", ranges)
+        add_bands(d / "made.3mf", d / "bands.3mf", ranges, a.at)
         r = run("--arrange", "0", "--slice", "0", "--export-3mf", "sliced.3mf", str(d / "bands.3mf"))
         if r.returncode or not (d / "sliced.3mf").exists():
             raise SystemExit(f"slicing failed ({r.returncode})\n{(d / 'result.json').read_text()[:600] if (d / 'result.json').exists() else r.stderr[-1500:]}")
         z = zipfile.ZipFile(d / "sliced.3mf")
         gcode = z.read(next(n for n in z.namelist() if n.endswith(".gcode"))).decode()
         info = z.read("Metadata/slice_info.config").decode()
-        shutil.copy(d / "sliced.3mf", out / f"{name}.3mf")
+        mark_changed(d / "sliced.3mf", out / f"{name}.3mf", [k for k in process if process[k] != base.get(k)])
     get = lambda pat, s: (re.search(pat, s) or [None, "?"])[1]
-    print(json.dumps(dict(name=name, walls=a.walls, infill=a.infill, solid=a.solid, slow=a.slow,
+    print(json.dumps(dict(name=name, walls=a.walls, infill=a.infill, solid=a.solid, slow=a.slow, at=list(a.at),
                           grams=get(r'key="weight" value="([^"]+)"', info), seconds=get(r'key="prediction" value="([^"]+)"', info),
                           warnings=re.findall(r'<warning msg="([^"]+)"', info), layers=get(r"total layer number: (\d+)", gcode))))
 

@@ -160,35 +160,37 @@ def growing_fillet(solid, edge, r0, r1):
     return Compound(mk.Shape()).solid() if mk.Shape().ShapeType().name == "TopAbs_COMPOUND" else Solid(mk.Shape())
 
 
-def add_ribs(part, cx, panel_z0, ssd):
-    """Curved buttresses under the cradle walls, deepest at the panel where the load peaks.
+def buttress(outer, inward, width, rim, panel_z0, floor_z, end):
+    """Curved support from the panel's bottom edge to a cradle's underside at floor_z, along one wall.
 
-    Each starts on the panel's own edges. The underside is an arc that arrives level with the cradle
-    floor, and the outer edge's rounding grows to the cradle's rim radius, so nothing steps at either end."""
-    y0, drop = THICK_T, Z0 - panel_z0
-    run = RIB_END - y0
+    It starts on the panel's own edges. The underside is an arc that arrives level with the cradle floor,
+    and the outer edge's rounding grows to the cradle's rim radius, so nothing steps at either end."""
+    y0, drop = THICK_T, floor_z - panel_z0
+    run = end - y0
     r = (run ** 2 + drop ** 2) / (2 * drop)
-    mid = (RIB_END - run / 2, Z0 - r + (r ** 2 - (run / 2) ** 2) ** 0.5)
-    top = Z0 + 7
-    side = Plane.YZ * make_face(ThreePointArc((y0, panel_z0), mid, (RIB_END, Z0))
-                                + Polyline((RIB_END, Z0), (RIB_END, top), (y0, top), (y0, panel_z0)))
-    flare = Pos(cx, 63.5, panel_z0 - 1) * extrude(Circle(57.3 + 8.49), top - panel_z0 + 2)
+    mid = (end - run / 2, floor_z - r + (r ** 2 - (run / 2) ** 2) ** 0.5)
+    top = floor_z + rim + 2
+    side = Plane.YZ * make_face(ThreePointArc((y0, panel_z0), mid, (end, floor_z))
+                                + Polyline((end, floor_z), (end, top), (y0, top), (y0, panel_z0)))
+    solid = extrude(side, width, dir=(inward, 0, 0)).solid()
 
-    def under(solid, x):
+    def under(x):
         return next(e for e in solid.edges() if abs((e @ 0).X - x) < .01 and abs((e @ 1).X - x) < .01
-                    and abs((e @ 0).Y - (e @ 1).Y) > run - .1 and (e @ .5).Z < Z0)
+                    and abs((e @ 0).Y - (e @ 1).Y) > run - .1 and (e @ .5).Z < floor_z)
 
-    def rib(outer, inward, width, rim):
-        solid = extrude(side, width, dir=(inward, 0, 0)).solid()
-        solid = growing_fillet(solid, under(solid, 0), .2, rim)
-        return Pos(outer, 0, 0) * growing_fillet(solid, under(solid, inward * width), .2, 1.2)
+    solid = growing_fillet(solid, under(0), .2, rim)
+    return Pos(outer, 0, 0) * growing_fillet(solid, under(inward * width), .2, min(1.2, width - rim - .2))
 
+
+def add_ribs(part, cx, panel_z0, ssd):
+    """Buttresses under the cradle walls, deepest at the panel where the load peaks."""
+    flare = Pos(cx, 63.5, panel_z0 - 1) * extrude(Circle(57.3 + 8.49), Z0 - panel_z0 + 9)
     for sx in (-1, 1):
-        part += rib(cx + sx * BODY_W / 2, -sx, RIB_W, 5) - flare
+        part += buttress(cx + sx * BODY_W / 2, -sx, RIB_W, 5, panel_z0, Z0, RIB_END) - flare
     if ssd:
         x0, x1 = ssd_x()
-        part += rib(x0, 1, RIB_W, 2.5)
-        part += rib(x1, -1, RIB_W, 2.5)
+        part += buttress(x0, 1, RIB_W, 2.5, panel_z0, Z0, RIB_END)
+        part += buttress(x1, -1, RIB_W, 2.5, panel_z0, Z0, RIB_END)
     return part
 
 
