@@ -17,8 +17,15 @@ uv run --python 3.12 --with build123d shelf.py     # STEP and STL files in out/
 uv run --python 3.12 --with build123d check.py     # fit checks
 ```
 
-Print the `out/*-print.stl` files: they are already turned front face down. No supports, PETG, 4 to 5
-walls, and slow down between 107 and 127 mm for the flat span at the back of the Mac opening.
+Print the `out/*-print.stl` files: they are already turned front face down. No supports, PETG, 3
+walls, 15% gyroid. Slow down between 107 and 127 mm for the flat span at the back of the Mac opening.
+
+`slice.py` builds a Bambu Studio project with those settings, for a P1S and generic PETG, and reports the grams and time. It needs
+`bambu-studio`, packaged for macOS in barm/nix-public:
+
+```bash
+uv run --python 3.12 slice.py out/duo-lower-ssd-print.stl
+```
 
 | File | What it is |
 |---|---|
@@ -26,5 +33,8 @@ walls, and slow down between 107 and 127 mm for the flat span at the back of the
 | `duo-lower`, `duo-upper` | the same without the SSD |
 | `solo-ssd`, `solo` | the original height, with and without the SSD |
 | `replica` | the original redrawn, for comparison |
+
+The 1.5U ears are 4 mm thick with a 1 mm radius behind them, 220 mm wide in all, to fit a rack
+measured at 221 mm between the rails. Use washers, and screws about 1 mm longer than for the original.
 
 Load each Mac from above before mounting the shelf over it.

@@ -8,6 +8,8 @@ Y = depth (0 = front face, which goes on the print bed), Z = up in the rack.
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from build123d import *
+from nanocct.BRepFilletAPI import BRepFilletAPI_MakeFillet
+from nanocct.BRepAdaptor import BRepAdaptor_Curve
 
 # --- Mac mini cradle (measured from the original mesh) ---
 Z0, FLOOR, WALL_TOP = -2.0, 6.5, 50.0      # underside, Mac rests here, wall top
@@ -15,32 +17,34 @@ BODY_W, BODY_D, BODY_R = 140.0, 133.0, 15.0
 POCKET_W, POCKET_R = 127.4, 25.2           # Mac is 127 x 127
 REAR_OPEN_W = 97.0
 PANEL_W, PANEL_T, THICK_W, THICK_T = 253.0, 3.0, 220.0, 10.0
-EAR_BLEND = 0.0                            # rounds the inside corner behind each ear; rails leave room for about 1
 HOLE_X, SLOT_W, SLOT_H = 118.5, 10.88, 6.0
 
 # --- 1.5U shelves: Mac top flush with the panel, all the spare height in the base ---
 # z = 0 is the bottom of the Mac's foot, which sits down in the round opening; the body rests
 # on FLOOR and its top is at z = 50, level with the walls and the panel as in the original.
 # Macs drop in from above, so load each one before mounting the shelf over it.
-MAC_GAP = 0.7                              # relief under the strip so it can't rub the Mac below
 INTAKES, INTAKE_PITCH = 3, 40.8           # openings below the Mac; their tops line up with its floor
 INTAKE_W, INTAKE_H = 32.8, 10.0
-RIB_END = 55.0                             # ribs under the walls taper to nothing here
+RACK_OPENING = 221.0                       # between the rails, as measured; the standard says 222.25
+EAR_T, EAR_BLEND = 4.0, 1.0                # ear thickness, and the radius of the inside corner behind it
+FACE_R = 3.0                               # rounds the four outer corners of the front face
+EAR_THICK_W = 218.0                        # thick section, narrowed so the radius still clears the rails
+RIB_END, RIB_W = 50.0, 6.5                 # buttresses fade out here, just short of the flared opening; width
 
 # --- SSD enclosure: UGREEN D700, lying flat on the left (the Mac's Thunderbolt side) ---
 # Published product size (122 x 66 x 27), not measured with calipers.
 SSD_W, SSD_L, SSD_H = 66.0, 122.0, 27.0    # width across the rack, length, thickness
 SSD_CLEAR = 0.6                            # total clearance on width and length
 SSD_WALL, SSD_LIP, SSD_FRONT = 3.0, 3.0, THICK_T
-SIDE_LIMIT = 109.5                         # nothing behind the panel goes wider than this
+SIDE_LIMIT = 109.0                         # nothing behind the panel goes wider than this
 VENT_WEB = 7.0                             # solid panel left above the channel slot
 TIE_SLOTS = ((20, 59), (69, 108))          # slots in the floor strip joining the cradles
 MAC_VENT_H, MAC_VENT_Z = 24.0, 28.0        # opening in the Mac wall facing the SSD
-SSD_GAP = 6.0                              # smallest air gap between the two cradles
+SSD_GAP = 5.4                              # smallest air gap between the two cradles
 
 U = 44.45
 UNIT_HOLES = (6.35, 22.225, 38.1)
-PANEL_GAP = 0.3                            # so stacked panels don't bind
+PANEL_GAP = 1.0                            # between stacked panels, so the upper one can't rub the Mac below
 
 
 def box(x0, x1, y0, y1, z0, z1):
@@ -103,20 +107,22 @@ def mac_centre(ssd):
     return cx
 
 
-def build(panel_z0, panel_z1, holes, cx=None, ssd=False):
+def build(panel_z0, panel_z1, holes, cx=None, ssd=False, ear_t=PANEL_T, ear_blend=0.0, thick_w=THICK_W, face_r=0.0):
     """cx shifts the cradle on the panel; the original has it 1.5 mm off centre."""
     thick_cx = cx or 0.0
     cx = mac_centre(ssd) if cx is None else cx
-    room = THICK_W / 2 - (cx + BODY_W / 2)
+    room = thick_w / 2 - (cx + BODY_W / 2)
     right = 15 if room >= 15 else (room if room >= 2 else 0)
     body = cradle(cx - BODY_W / 2, cx + BODY_W / 2, BODY_D, BODY_R, 5, (0 if ssd else 15, right))
     body = lipped_rear(body, cx)
 
-    panel = box(thick_cx - THICK_W / 2, thick_cx + THICK_W / 2, 0, THICK_T, panel_z0, panel_z1)
-    panel += box(-PANEL_W / 2, PANEL_W / 2, 0, PANEL_T, panel_z0, panel_z1)
-    if EAR_BLEND:
-        panel = fillet([e for e in panel.edges().filter_by(Axis.Z) if abs((e @ .5).Y - PANEL_T) < .01
-                        and abs(abs((e @ .5).X - thick_cx) - THICK_W / 2) < .01], EAR_BLEND)
+    panel = box(thick_cx - thick_w / 2, thick_cx + thick_w / 2, 0, THICK_T, panel_z0, panel_z1)
+    panel += box(-PANEL_W / 2, PANEL_W / 2, 0, ear_t, panel_z0, panel_z1)
+    if ear_blend:
+        panel = fillet([e for e in panel.edges().filter_by(Axis.Z) if abs((e @ .5).Y - ear_t) < .01
+                        and abs(abs((e @ .5).X - thick_cx) - thick_w / 2) < .01], ear_blend)
+    if face_r:
+        panel = fillet([e for e in panel.edges().filter_by(Axis.Y) if abs(abs((e @ .5).X) - PANEL_W / 2) < .01], face_r)
     part = body + panel
     part -= Pos(cx, 63.5, FLOOR) * extrude(RectangleRounded(POCKET_W, POCKET_W, POCKET_R), panel_z1 - FLOOR + 5)
     if ssd:
@@ -130,7 +136,6 @@ def build(panel_z0, panel_z1, holes, cx=None, ssd=False):
         part -= opening
         part += box(cx - BODY_W / 2, cx + BODY_W / 2, 0, 6, panel_z0, FLOOR)
         part = add_ribs(part, cx, panel_z0, ssd)
-        part -= box(cx - 63.6, cx + 63.6, -1, THICK_T + 1, panel_z0 - 1, panel_z0 + MAC_GAP)
         # intakes through the strip, straight into the space under the Mac
         for i in range(INTAKES):
             x = cx + (i - (INTAKES - 1) / 2) * INTAKE_PITCH
@@ -145,17 +150,45 @@ def build(panel_z0, panel_z1, holes, cx=None, ssd=False):
     return part
 
 
+def growing_fillet(solid, edge, r0, r1):
+    """Fillet whose radius grows from r0 at the panel end of the edge to r1 at the far end."""
+    mk = BRepFilletAPI_MakeFillet(solid.wrapped)
+    curve = BRepAdaptor_Curve(edge.wrapped)
+    if curve.Value(curve.FirstParameter()).Y() > curve.Value(curve.LastParameter()).Y():
+        r0, r1 = r1, r0
+    mk.Add(r0, r1, edge.wrapped)
+    return Compound(mk.Shape()).solid() if mk.Shape().ShapeType().name == "TopAbs_COMPOUND" else Solid(mk.Shape())
+
+
 def add_ribs(part, cx, panel_z0, ssd):
-    """Tapered ribs under the cradle walls, deepest at the panel where the load peaks."""
-    wall = (BODY_W - POCKET_W) / 2
-    spans = [(cx - BODY_W / 2, cx - BODY_W / 2 + wall), (cx + BODY_W / 2 - wall, cx + BODY_W / 2)]
+    """Curved buttresses under the cradle walls, deepest at the panel where the load peaks.
+
+    Each starts on the panel's own edges. The underside is an arc that arrives level with the cradle
+    floor, and the outer edge's rounding grows to the cradle's rim radius, so nothing steps at either end."""
+    y0, drop = THICK_T, Z0 - panel_z0
+    run = RIB_END - y0
+    r = (run ** 2 + drop ** 2) / (2 * drop)
+    mid = (RIB_END - run / 2, Z0 - r + (r ** 2 - (run / 2) ** 2) ** 0.5)
+    top = Z0 + 7
+    side = Plane.YZ * make_face(ThreePointArc((y0, panel_z0), mid, (RIB_END, Z0))
+                                + Polyline((RIB_END, Z0), (RIB_END, top), (y0, top), (y0, panel_z0)))
+    flare = Pos(cx, 63.5, panel_z0 - 1) * extrude(Circle(57.3 + 8.49), top - panel_z0 + 2)
+
+    def under(solid, x):
+        return next(e for e in solid.edges() if abs((e @ 0).X - x) < .01 and abs((e @ 1).X - x) < .01
+                    and abs((e @ 0).Y - (e @ 1).Y) > run - .1 and (e @ .5).Z < Z0)
+
+    def rib(outer, inward, width, rim):
+        solid = extrude(side, width, dir=(inward, 0, 0)).solid()
+        solid = growing_fillet(solid, under(solid, 0), .2, rim)
+        return Pos(outer, 0, 0) * growing_fillet(solid, under(solid, inward * width), .2, 1.2)
+
+    for sx in (-1, 1):
+        part += rib(cx + sx * BODY_W / 2, -sx, RIB_W, 5) - flare
     if ssd:
         x0, x1 = ssd_x()
-        spans += [(x0, x0 + SSD_WALL), (x1 - SSD_WALL, x1)]
-    side = Plane.YZ * Polyline((THICK_T - 1, panel_z0), (THICK_T, panel_z0), (RIB_END, Z0), (RIB_END, Z0 + 2),
-                               (THICK_T - 1, Z0 + 5), close=True)
-    for a, b in spans:
-        part += Pos(a, 0, 0) * extrude(make_face(side), b - a, dir=(1, 0, 0))
+        part += rib(x0, 1, RIB_W, 2.5)
+        part += rib(x1, -1, RIB_W, 2.5)
     return part
 
 
@@ -204,13 +237,15 @@ LOWER = [BASE + h for h in RACK_HOLES if h < HALF - 3]
 UPPER = [BASE + h - HALF for h in RACK_HOLES if h > HALF + 3]
 ORIG = [12.0, 27.8, 43.8]
 
+EARS = dict(ear_t=EAR_T, ear_blend=EAR_BLEND, thick_w=EAR_THICK_W, face_r=FACE_R)
+
 VARIANTS = {
     "solo": dict(panel_z0=Z0, panel_z1=50, holes=ORIG),
     "solo-ssd": dict(panel_z0=Z0, panel_z1=50, holes=ORIG, ssd=True),
-    "duo-lower-ssd": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=LOWER, ssd=True),
-    "duo-upper-ssd": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=UPPER, ssd=True),
-    "duo-lower": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=LOWER),
-    "duo-upper": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=UPPER),
+    "duo-lower-ssd": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=LOWER, ssd=True, **EARS),
+    "duo-upper-ssd": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=UPPER, ssd=True, **EARS),
+    "duo-lower": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=LOWER, **EARS),
+    "duo-upper": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=UPPER, **EARS),
 }
 
 ALL = {"replica": dict(panel_z0=Z0, panel_z1=50, holes=ORIG, cx=1.5), **VARIANTS}
@@ -222,10 +257,10 @@ def export(name):
     p = build(**ALL[name])
     assert p.is_valid and len(p.solids()) == 1, name
     export_step(p, str(out / f"{name}.step"))
-    export_stl(p, str(out / f"{name}.stl"), tolerance=0.03, angular_tolerance=0.15)
+    export_stl(p, str(out / f"{name}.stl"), tolerance=0.01, angular_tolerance=0.06)
     bed = Rot(90, 0, 0) * p                # front face down, ready to slice
     bed = Pos(0, 0, -bed.bounding_box().min.Z) * bed
-    export_stl(bed, str(out / f"{name}-print.stl"), tolerance=0.03, angular_tolerance=0.15)
+    export_stl(bed, str(out / f"{name}-print.stl"), tolerance=0.01, angular_tolerance=0.06)
     size, foot = p.bounding_box().size, [f for f in bed.faces() if abs(f.center().Z) < 1e-3]
     return f"{name}: {size.X:.1f} x {size.Y:.1f} x {size.Z:.1f} mm, {p.volume / 1000:.0f} cm3, bed contact {sum(f.area for f in foot):.0f} mm2"
 
