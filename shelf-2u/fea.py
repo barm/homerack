@@ -5,6 +5,7 @@
 Same assumptions as the Mac shelves, but the layers here are horizontal: the shelf prints on its floor.
 The floor is mostly infill, so by default it's modelled as a solid one of the same bending stiffness (counting only its
 skins, 3 layers below and 5 above); --solid uses the drawn thickness.
+Walls and ears count as solid, which is only true when sliced with --walls 6.
 """
 import argparse, importlib.util, time
 from pathlib import Path
