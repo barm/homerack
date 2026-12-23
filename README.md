@@ -27,6 +27,9 @@ walls, 15% gyroid. Slow down between 107 and 127 mm for the flat span at the bac
 uv run --python 3.12 slice.py out/duo-lower-ssd-print.stl
 ```
 
+`--at X Y` moves the part right and back from the middle of the plate, in mm. Use a different spot each time so the plate
+wears evenly: 1U panels fit at `--at 0 -75`, `0 -25`, `0 25` and `0 75`.
+
 | File | What it is |
 |---|---|
 | `duo-lower-ssd`, `duo-upper-ssd` | the 1.5U pair; they differ only in their screw holes |
