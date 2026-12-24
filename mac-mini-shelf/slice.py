@@ -83,6 +83,7 @@ def main():
     ap.add_argument("--walls", type=int, default=3); ap.add_argument("--infill", type=int, default=15)
     ap.add_argument("--solid", type=float, default=0, help="height printed solid from the bed, mm")
     ap.add_argument("--slow", type=float, default=50, help="top speed in the slow band, mm/s; 0 for no slow band")
+    ap.add_argument("--band", type=float, nargs=2, default=(107, 127), metavar=("FROM", "TO"), help="heights of the slow band, mm")
     ap.add_argument("--at", type=float, nargs=2, default=(0, 0), metavar=("X", "Y"),
                     help="mm right and back from the middle of the plate, to print on a fresh spot")
     ap.add_argument("--support", action="store_true", help="add tree supports, standing on the plate only")
@@ -100,7 +101,7 @@ def main():
     if a.slow:
         cap = {k: ",".join(f"{min(float(x), a.slow):g}" if "%" not in x and float(x) > 0 else x
                           for x in (process[k] if isinstance(process[k], list) else [process[k]])) for k in SPEEDS if k in process}
-        ranges.append((107, 127, cap))
+        ranges.append((*a.band, cap))
     with tempfile.TemporaryDirectory() as d:
         d = Path(d); files = {}
         for kind, n, p in (("machine", a.printer, preset("machine", a.printer)), ("process", a.process, process), ("filament", a.filament, preset("filament", a.filament) | filament)):

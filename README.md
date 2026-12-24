@@ -45,6 +45,26 @@ measured at 221 mm between the rails. Use washers, and screws about 1 mm longer 
 
 Load each Mac from above before mounting the shelf over it.
 
+## [mac-mini-trio](mac-mini-trio)
+
+Three M4 Mac minis standing on edge, side by side, in 3U. Not printed yet.
+
+![Preview](mac-mini-trio/docs/preview.png)
+
+```bash
+cd mac-mini-trio
+uv run --python 3.12 --with build123d trio.py                             # STEP and STL files in out/
+uv run --python 3.12 --with build123d check.py                            # fit checks
+uv run --python 3.12 ../mac-mini-shelf/slice.py out/trio-print.stl --walls 5 --solid 4 --band 131 133
+```
+
+Each Mac's underside faces left (seen from the front), onto an air gap fed by the slots in the panel. Its power button is at
+the top rear, reached from behind just under the top bar. Load the Macs from above before mounting anything over them. Use a
+screw at the top and the bottom of each side: the lower ones alone are not enough.
+
+The five walls and the solid panel matter: `fea.py` assumes they are solid. Before printing, measure a Mac's body without its
+foot. It is drawn as 43.5 mm thick, from the original mesh, and fits up to 44.2.
+
 ## [network-mounts](network-mounts)
 
 1U mounts for an HDHomeRun Flex Duo and 9 UniFi Cat6A keystone couplers, as two separate panels. The couplers sit
