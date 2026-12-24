@@ -8,3 +8,4 @@
   overhang: keep it at 45 degrees or a small arch.
 - `fea.py` needs CalculiX (`CCX` overrides its path). Its loads and strengths are assumptions, listed in the file.
 - The design is a remix. Don't commit the original mesh or make this repo public without checking its license.
+- `mac-mini-trio/trio.py` has its own coordinates: z = 0 is the bottom of the 3U space, and the Macs stand on edge.
