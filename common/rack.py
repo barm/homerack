@@ -1,6 +1,6 @@
 """Sizes and helpers that every mount shares: a 10-inch rack, and the panel and screw ears that fit it.
 
-Units mm. X = rack width (0 = panel centre), Y = depth (0 = front face), Z = up in the rack.
+Units mm. X = rack width (0 = panel center), Y = depth (0 = front face), Z = up in the rack.
 """
 from build123d import *
 from nanocct.BRepAdaptor import BRepAdaptor_Curve

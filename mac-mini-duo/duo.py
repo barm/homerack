@@ -4,7 +4,7 @@ Remixed from "Mac Mini M4 10 Inch Rack (New Versions!)" by Sp3lllz, licensed CC 
 https://www.printables.com/model/1154323-mac-mini-m4-10-inch-rack-new-versions
 Redrawn from its measurements and changed; README.md lists the changes. This folder has the same license.
 
-Units mm. X = rack width (0 = panel centre), Y = depth (0 = front face, which goes on the print bed), Z = up in the rack.
+Units mm. X = rack width (0 = panel center), Y = depth (0 = front face, which goes on the print bed), Z = up in the rack.
 
     uv run --python 3.12 --with build123d duo.py
 """
@@ -94,8 +94,8 @@ def ssd_x():
     return -SIDE_LIMIT, -SIDE_LIMIT + SSD_W + SSD_CLEAR + 2 * SSD_WALL
 
 
-def mac_centre(ssd):
-    """The Mac stays centred unless the SSD needs the room, then moves right just enough."""
+def mac_center(ssd):
+    """The Mac stays centerd unless the SSD needs the room, then moves right just enough."""
     cx = max(0.0, ssd_x()[1] + SSD_GAP + BODY_W / 2) if ssd else 0.0
     assert cx + BODY_W / 2 <= SIDE_LIMIT + .01, "SSD too wide to sit flat beside the Mac"
     return cx
@@ -103,7 +103,7 @@ def mac_centre(ssd):
 
 def build(holes, ssd=False, ear_t=EAR_T):
     """One shelf, with its screw slots at the heights in holes."""
-    cx, edge = mac_centre(ssd), EAR_THICK_W / 2
+    cx, edge = mac_center(ssd), EAR_THICK_W / 2
     room = edge - (cx + BODY_W / 2)
     right = 15 if room >= 15 else (room if room >= 2 else 0)
     body = cradle(cx - BODY_W / 2, cx + BODY_W / 2, BODY_D, BODY_R, 5, (0 if ssd else 15, right))

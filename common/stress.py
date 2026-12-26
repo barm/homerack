@@ -16,7 +16,7 @@ PROCS = int(os.environ.get("PROCS", 6))    # solvers run side by side, one threa
 
 def mesh(step_path, h, msh_path, h_min=None):
     last = None
-    # (3D algorithm, 2D algorithm, Netgen optimiser): HXT first, then fallbacks for awkward surfaces
+    # (3D algorithm, 2D algorithm, Netgen optimizer): HXT first, then fallbacks for awkward surfaces
     for algo, alg2, ng in ((10, 6, 1), (10, 6, 0), (1, 6, 0), (10, 5, 0), (1, 1, 0)):
         try:
             return _mesh(step_path, h, msh_path, h_min, algo, alg2, ng)

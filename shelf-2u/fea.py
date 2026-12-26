@@ -3,7 +3,7 @@
     uv run --python 3.12 --with build123d --with gmsh --with scipy --with quadprog fea.py [--h 5] [--screws 2]
 
 Same assumptions as the Mac shelves, but the layers here are horizontal: the shelf prints on its floor.
-The floor is mostly infill, so by default it's modelled as a solid one of the same bending stiffness (counting only its
+The floor is mostly infill, so by default it's modeled as a solid one of the same bending stiffness (counting only its
 skins, 3 layers below and 5 above); --solid uses the drawn thickness.
 Walls and ears count as solid, which is only true when sliced with --walls 6.
 """

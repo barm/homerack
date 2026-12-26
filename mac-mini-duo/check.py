@@ -36,7 +36,7 @@ def main():
     built = {n: s.build(**v) for n, v in s.VARIANTS.items()}
     for n, p in built.items():
         has_ssd = "ssd" in n
-        cx = s.mac_centre(has_ssd)
+        cx = s.mac_center(has_ssd)
         check(f"{n}: one valid solid", p.is_valid and len(p.solids()) == 1)
         check(f"{n}: Mac fits and drops straight in", vol(p, mac(cx, 100, 57.2, 100)) == 0)
         if has_ssd:
@@ -56,7 +56,7 @@ def main():
         check(f"{n}: front intakes are open", all(vol(p, s.box(x - 5, x + 5, -1, 60, z - 4, z + 4)) == 0 for x in xs))
 
     for tail in ("", "-ssd"):
-        cx = s.mac_centre(bool(tail))
+        cx = s.mac_center(bool(tail))
         lower, upper = built[f"duo-lower{tail}"], Pos(0, 0, PITCH) * built[f"duo-upper{tail}"]
         check(f"duo{tail}: stacked shelves don't touch", vol(lower, upper) == 0)
         gap = upper.distance_to(mac(cx))
