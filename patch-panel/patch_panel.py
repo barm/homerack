@@ -40,7 +40,7 @@ KEY_Z = (HEIGHT - COUPLER_H) / 2           # underside of the couplers
 PORT_1, PORT_PITCH, POE_IN = -78.3, 14.24, 41.5
 PORTS = [PORT_1 + i * PORT_PITCH for i in range(8)] + [POE_IN]
 # One row: ports 1 to 8, then the switch's PoE input. The couplers are wider than the port pitch, so they can't
-# all line up: the first eight are centerd over ports 1 to 8, which shares the difference between both ends.
+# all line up: the first eight are centered over ports 1 to 8, which shares the difference between both ends.
 ROW = [(PORT_1 + 3.5 * PORT_PITCH + (i - 3.5) * KEY_PITCH, KEY_Z) for i in range(9)]
 
 

@@ -113,7 +113,7 @@ def main():
         check(f"{k}: coupler can be inserted from behind, tail tilted up {up:g} degrees at most", steps > 0)
         check(f"{k}: still goes in if the print comes out 0.1 mm tight", insertion(p, x, .1)[0] > 0)
         side = lambda dx: vol(p & n.box(-200, 200, n.COUPLER_D - 1, 90, -9, 90), n.coupler(x + dx, z))
-        check(f"{k}: tail centerd by the guides, 0.1 mm a side", side(0) == 0 and side(.15) > 0 and side(-.15) > 0)
+        check(f"{k}: tail centered by the guides, 0.1 mm a side", side(0) == 0 and side(.15) > 0 and side(-.15) > 0)
         off = [round(x - q, 1) for (x, _), q in zip(places, n.PORTS)]
         print(f"     {k}: coupler minus switch port, mm: {off}")
     raise SystemExit(f"{len(failed)} check(s) failed" if failed else 0)
