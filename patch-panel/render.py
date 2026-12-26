@@ -1,13 +1,11 @@
-"""Render docs/preview.png: both mounts, above a stand-in for the switch.
+"""Render docs/preview.png: the patch panel, above a stand-in for the switch.
 
-    uv run --python 3.12 --with build123d --with pyvista --with shapely render.py
+    uv run --python 3.12 --with build123d --with pyvista render.py
 """
 import tempfile
 from pathlib import Path
 
-from check import device                   # first: network adds ../mac-mini-shelf, which has its own check.py
-
-import network as n
+import patch_panel as n
 import pyvista as pv
 from build123d import export_stl
 
@@ -22,19 +20,17 @@ def mesh(shape, dz=0):
 
 
 def main():
-    P = {k: n.MOUNTS[k]() for k in ("hdhomerun", "patch-panel")}
-    TAN, BLUE = "#cbb59c", "#9db0ca"
+    panel, BLUE = n.PARTS["patch-panel"](), "#9db0ca"
     jacks = [(mesh(n.coupler(x, z)), "#d9d9d9") for x, z in n.ROW] + \
         [(mesh(n.box(x - 5.8, x + 5.8, -.3, 1, z + 3.5, z + 12)), "#222222") for x, z in n.ROW]
     x4, z4 = n.ROW[3]
     half = n.box(x4 - 60, x4, -20, 90, -20, 60)
-    cut = [(mesh(P["patch-panel"] & half), BLUE), (mesh(n.coupler(x4, z4) & half), "#e8a33d")]
+    cut = [(mesh(panel & half), BLUE), (mesh(n.coupler(x4, z4) & half), "#e8a33d")]
     switch = [(mesh(n.box(-106.4, 106.4, 6, 82, -39, -5.5)), "#eeeeee")] + \
         [(mesh(n.box(x - 6, x + 6, 5.7, 7, -28, -17)), "#222222") for x in n.PORTS]
-    tray = [(mesh(P["hdhomerun"], n.U), TAN), (mesh(device(-n.TRAY_W / 2), n.U), "#333333")]
     front, back = (0, -700, 20), (260, 480, 230)
-    views = [("Both, above the switch", tray + [(mesh(P["patch-panel"]), BLUE)] + jacks + switch, front),
-             ("Patch panel with couplers, rear", [(mesh(P["patch-panel"]), BLUE)] + jacks, back), ("Patch panel, rear from below", [(mesh(P["patch-panel"]), BLUE)], (-230, 400, -260)),
+    views = [("Above the switch", [(mesh(panel), BLUE)] + jacks + switch, front),
+             ("Rear, with couplers", [(mesh(panel), BLUE)] + jacks, back), ("Rear, from below", [(mesh(panel), BLUE)], (-230, 400, -260)),
              ("Cut through one coupler: hook and latch grip the ledge", cut, (600, 16, 22))]
     p = pv.Plotter(shape=(2, 2), window_size=(2000, 1250), border=False)
     for i, (title, items, pos) in enumerate(views):

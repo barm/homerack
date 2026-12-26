@@ -28,7 +28,7 @@ def main():
         p.subplot(i // 2, i % 2); p.set_background("white"); p.add_text(title, font_size=11, color="black")
         for m, c in show:
             p.add_mesh(m, color=c, smooth_shading=True, split_sharp_edges=True, feature_angle=30)
-        p.camera_position = [pos, (0, 124, 88 if len(show) > 1 else 40), (0, 0, 1)]; p.reset_camera(); p.camera.zoom(1.3)
+        p.camera_position = [pos, (0, 124, 88 if len(show) > 1 else 40), (0, 0, 1)]; p.reset_camera(); p.camera.zoom(1.1)
     (HERE / "docs").mkdir(exist_ok=True); p.screenshot(HERE / "docs" / "preview.png")
 
 

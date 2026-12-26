@@ -1,4 +1,4 @@
-"""3D stress model of the three-Mac mount, using the mesher and solver in ../mac-mini-shelf/fea.py.
+"""3D stress model of the three-Mac mount, using the mesher and solver in ../common/stress.py.
 
     uv run --python 3.12 --with build123d --with gmsh --with scipy --with quadprog fea.py [--h 4] [--screws 2]
 
@@ -6,18 +6,18 @@ Same assumptions as the Mac shelves: PETG at E 1500 MPa, 40 MPa along the layers
 along Y. Walls count as solid, so slice with --walls 5. The Macs only add load; in reality they also stiffen the mount.
 Cable forces go entirely onto the top bar, though the floor's curve takes about half.
 """
-import argparse, importlib.util, time
+import argparse, time
 from pathlib import Path
 
 import numpy as np
 from scipy.spatial import cKDTree
 
-import trio as t
+import trio as t  # first: it adds ../common to the path
+import stress as f
 from build123d import export_step
 
 HERE = Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location("shelf_fea", HERE.parent / "mac-mini-shelf" / "fea.py")
-f = importlib.util.module_from_spec(spec); spec.loader.exec_module(f)
+MAC_N = 0.73 * 9.81                        # M4 Pro
 
 
 def main():
@@ -41,7 +41,7 @@ def main():
     floor = (n[:, 2] > .99) & (np.abs(c[:, 2] - t.Z0 - t.FLOOR) < .02)
     bay = lambda i: (c[:, 0] > t.bay_x(i)[1] - .4) & (c[:, 0] < t.bay_x(i)[1] + t.BODY_H + .5)
     high = lambda z1: (c[:, 2] > t.CZ + 46) & (c[:, 2] < z1)
-    weight = [f.uniform(bf, floor & bay(i), [0, 0, -f.MAC_N]) for i in range(t.BAYS)]
+    weight = [f.uniform(bf, floor & bay(i), [0, 0, -MAC_N]) for i in range(t.BAYS)]
     bar = lambda i: (n[:, 1] < -.9) & (np.abs(c[:, 1] - t.Y1) < .02) & high(t.CZ + 58) & bay(i)
     front = lambda i: (n[:, 1] > .9) & (np.abs(c[:, 1] - t.Y0) < .02) & high(t.CZ + 58) & bay(i)
     edge = (n[:, 2] > .9) & (np.abs(c[:, 2] - t.TOP) < .02) & (c[:, 1] > t.Y1) & (np.abs(c[:, 0]) < 35)

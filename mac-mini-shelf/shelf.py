@@ -1,23 +1,28 @@
 """Parametric 10-inch rack shelf for an M4 Mac mini, with an optional SSD cradle.
 
-Redrawn from Printables model 1154323. Units mm. X = rack width (0 = panel centre),
-Y = depth (0 = front face, which goes on the print bed), Z = up in the rack.
+Remixed from "Mac Mini M4 10 Inch Rack (New Versions!)" by Sp3lllz, licensed CC BY-NC 4.0:
+https://www.printables.com/model/1154323-mac-mini-m4-10-inch-rack-new-versions
+Redrawn from its measurements and changed; README.md lists the changes. This folder has the same license.
+
+Units mm. X = rack width (0 = panel centre), Y = depth (0 = front face, which goes on the print bed), Z = up in the rack.
 
     uv run --python 3.12 --with build123d shelf.py
 """
+import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from build123d import *
-from nanocct.BRepFilletAPI import BRepFilletAPI_MakeFillet
-from nanocct.BRepAdaptor import BRepAdaptor_Curve
+
+sys.path.insert(1, str(Path(__file__).resolve().parent.parent / "common"))
+from rack import (EAR_BLEND, EAR_T, EAR_THICK_W, FACE_R, HOLE_X, PANEL_GAP, PANEL_W, RACK_OPENING, SLOT_H, SLOT_W, THICK_T, U,  # noqa: E402,F401
+                  UNIT_HOLES, box, buttress, stadium_y)
 
 # --- Mac mini cradle (measured from the original mesh) ---
 Z0, FLOOR, WALL_TOP = -2.0, 6.5, 50.0      # underside, Mac rests here, wall top
 BODY_W, BODY_D, BODY_R = 140.0, 133.0, 15.0
 POCKET_W, POCKET_R = 127.4, 25.2           # Mac is 127 x 127
 REAR_OPEN_W = 97.0
-PANEL_W, PANEL_T, THICK_W, THICK_T = 253.0, 3.0, 220.0, 10.0
-HOLE_X, SLOT_W, SLOT_H = 118.5, 10.88, 6.0
+PANEL_T, THICK_W = 3.0, 220.0              # ear thickness and thick section at the original height
 
 # --- 1.5U shelves: Mac top flush with the panel, all the spare height in the base ---
 # z = 0 is the bottom of the Mac's foot, which sits down in the round opening; the body rests
@@ -25,10 +30,6 @@ HOLE_X, SLOT_W, SLOT_H = 118.5, 10.88, 6.0
 # Macs drop in from above, so load each one before mounting the shelf over it.
 INTAKES, INTAKE_PITCH = 3, 40.8           # openings below the Mac; their tops line up with its floor
 INTAKE_W, INTAKE_H = 32.8, 10.0
-RACK_OPENING = 221.0                       # between the rails, as measured; the standard says 222.25
-EAR_T, EAR_BLEND = 4.0, 1.0                # ear thickness, and the radius of the inside corner behind it
-FACE_R = 3.0                               # rounds the four outer corners of the front face
-EAR_THICK_W = 218.0                        # thick section, narrowed so the radius still clears the rails
 RIB_END, RIB_W = 50.0, 6.5                 # buttresses fade out here, just short of the flared opening; width
 
 # --- SSD enclosure: UGREEN D700, lying flat on the left (the Mac's Thunderbolt side) ---
@@ -41,19 +42,6 @@ VENT_WEB = 7.0                             # solid panel left above the channel 
 TIE_SLOTS = ((20, 59), (69, 108))          # slots in the floor strip joining the cradles
 MAC_VENT_H, MAC_VENT_Z = 24.0, 28.0        # opening in the Mac wall facing the SSD
 SSD_GAP = 5.4                              # smallest air gap between the two cradles
-
-U = 44.45
-UNIT_HOLES = (6.35, 22.225, 38.1)
-PANEL_GAP = 1.0                            # between stacked panels, so the upper one can't rub the Mac below
-
-
-def box(x0, x1, y0, y1, z0, z1):
-    return Pos((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2) * Box(x1 - x0, y1 - y0, z1 - z0)
-
-
-def stadium_y(w, y0, y1, height):
-    """Plan-view (XY) slot running along Y, extruded up Z from 0."""
-    return Pos(0, (y0 + y1) / 2, 0) * extrude(SlotOverall(y1 - y0, w, rotation=90), height)
 
 
 def floor_opening(cx):
@@ -148,38 +136,6 @@ def build(panel_z0, panel_z1, holes, cx=None, ssd=False, ear_t=PANEL_T, ear_blen
         for sx in (-1, 1):
             part -= Pos(sx * HOLE_X, 0, z) * Rot(90, 0, 0) * extrude(SlotOverall(SLOT_W, SLOT_H), 20, both=True)
     return part
-
-
-def growing_fillet(solid, edge, r0, r1):
-    """Fillet whose radius grows from r0 at the panel end of the edge to r1 at the far end."""
-    mk = BRepFilletAPI_MakeFillet(solid.wrapped)
-    curve = BRepAdaptor_Curve(edge.wrapped)
-    if curve.Value(curve.FirstParameter()).Y() > curve.Value(curve.LastParameter()).Y():
-        r0, r1 = r1, r0
-    mk.Add(r0, r1, edge.wrapped)
-    return Compound(mk.Shape()).solid() if mk.Shape().ShapeType().name == "TopAbs_COMPOUND" else Solid(mk.Shape())
-
-
-def buttress(outer, inward, width, rim, panel_z0, floor_z, end):
-    """Curved support from the panel's bottom edge to a cradle's underside at floor_z, along one wall.
-
-    It starts on the panel's own edges. The underside is an arc that arrives level with the cradle floor,
-    and the outer edge's rounding grows to the cradle's rim radius, so nothing steps at either end."""
-    y0, drop = THICK_T, floor_z - panel_z0
-    run = end - y0
-    r = (run ** 2 + drop ** 2) / (2 * drop)
-    mid = (end - run / 2, floor_z - r + (r ** 2 - (run / 2) ** 2) ** 0.5)
-    top = floor_z + rim + 2
-    side = Plane.YZ * make_face(ThreePointArc((y0, panel_z0), mid, (end, floor_z))
-                                + Polyline((end, floor_z), (end, top), (y0, top), (y0, panel_z0)))
-    solid = extrude(side, width, dir=(inward, 0, 0)).solid()
-
-    def under(x):
-        return next(e for e in solid.edges() if abs((e @ 0).X - x) < .01 and abs((e @ 1).X - x) < .01
-                    and abs((e @ 0).Y - (e @ 1).Y) > run - .1 and (e @ .5).Z < floor_z)
-
-    solid = growing_fillet(solid, under(0), .2, rim)
-    return Pos(outer, 0, 0) * growing_fillet(solid, under(inward * width), .2, min(1.2, width - rim - .2))
 
 
 def add_ribs(part, cx, panel_z0, ssd):
