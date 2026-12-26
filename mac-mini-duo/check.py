@@ -48,13 +48,12 @@ def main():
                 vol(p, s.box(xm - g, xm + g, a, b, s.Z0 + 0.1, s.FLOOR - 0.1)) > 0.98 * 2 * g * (b - a) * 8.3 for a, b in ties))
             check(f"{n}: floor slots are open", all(
                 vol(p, s.box(xm - g, xm + g, a + 3, b - 3, -40, 60)) == 0 for a, b in s.TIE_SLOTS))
-        if n.startswith("duo"):
-            behind = p & s.box(-200, 200, s.EAR_T + 1e-5, 200, -100, 100)
-            side = s.RACK_OPENING / 2 - max(abs(behind.bounding_box().min.X), behind.bounding_box().max.X)
-            check(f"{n}: clears the rack rails ({side:.2f} mm a side)", side > 0.4)
-            z = s.Z0 - s.INTAKE_H / 2
-            xs = [cx + (i - (s.INTAKES - 1) / 2) * s.INTAKE_PITCH for i in range(s.INTAKES)]
-            check(f"{n}: front intakes are open", all(vol(p, s.box(x - 5, x + 5, -1, 60, z - 4, z + 4)) == 0 for x in xs))
+        behind = p & s.box(-200, 200, s.EAR_T + 1e-5, 200, -100, 100)
+        side = s.RACK_OPENING / 2 - max(abs(behind.bounding_box().min.X), behind.bounding_box().max.X)
+        check(f"{n}: clears the rack rails ({side:.2f} mm a side)", side > 0.4)
+        z = s.Z0 - s.INTAKE_H / 2
+        xs = [cx + (i - (s.INTAKES - 1) / 2) * s.INTAKE_PITCH for i in range(s.INTAKES)]
+        check(f"{n}: front intakes are open", all(vol(p, s.box(x - 5, x + 5, -1, 60, z - 4, z + 4)) == 0 for x in xs))
 
     for tail in ("", "-ssd"):
         cx = s.mac_centre(bool(tail))
