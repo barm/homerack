@@ -1,6 +1,6 @@
 """Parametric 3U mount for three M4 Mac minis standing on edge, side by side, in a 10-inch rack.
 
-X = rack width (0 = panel centre), Y = depth (0 = front face, on the print bed), Z = up, 0 = bottom of the 3U space.
+X = rack width (0 = panel center), Y = depth (0 = front face, on the print bed), Z = up, 0 = bottom of the 3U space.
 Each Mac's underside faces left, onto an air gap fed by slots in the panel, so its power button is at the top rear.
 The Macs drop in from above. Their rounded lower corners sit in the floor's curves; bars at the top stop them tipping.
 

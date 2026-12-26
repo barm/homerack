@@ -32,15 +32,15 @@ NOSE_LAND, NOSE_SLOPE = 0.6, 3.4           # the opening fits closely for this d
 HOOK_DROP = 0.7                            # floor lowered under the ledge so the hook gets past without a gap at the front
 KEY_BODY = COUPLER_RIB_W + 0.4             # clear width behind the ledge
 KEY_PITCH = 18.6                           # leaves 1.4 mm walls between couplers
-GUIDE_L = 2.7                              # the walls close in to KEY_W over this length at the back, to centre the tail
+GUIDE_L = 2.7                              # the walls close in to KEY_W over this length at the back, to center the tail
 SHELF_T, WALL_H = 3.0, 8.0                 # support under each coupler, and the walls between them
 KEY_Z = (HEIGHT - COUPLER_H) / 2           # underside of the couplers
 
-# Switch ports (UniFi Flex 2.5G 8), centres, from a photo squared up on its four rack screws: good to about 1 mm
+# Switch ports (UniFi Flex 2.5G 8), centers, from a photo squared up on its four rack screws: good to about 1 mm
 PORT_1, PORT_PITCH, POE_IN = -78.3, 14.24, 41.5
 PORTS = [PORT_1 + i * PORT_PITCH for i in range(8)] + [POE_IN]
 # One row: ports 1 to 8, then the switch's PoE input. The couplers are wider than the port pitch, so they can't
-# all line up: the first eight are centred over ports 1 to 8, which shares the difference between both ends.
+# all line up: the first eight are centerd over ports 1 to 8, which shares the difference between both ends.
 ROW = [(PORT_1 + 3.5 * PORT_PITCH + (i - 3.5) * KEY_PITCH, KEY_Z) for i in range(9)]
 
 

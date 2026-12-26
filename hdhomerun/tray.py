@@ -19,7 +19,7 @@ HDHR_W, HDHR_D, HDHR_H = 97.0, 97.0, 19.5
 CLEAR, WALL, LIP = 0.4, 4.0, 3.0             # clearance is the total, so 0.2 mm a side
 TRAY_T = 5.0                               # floor thickness
 TRAY_W = HDHR_W + CLEAR + 2 * WALL
-TRAY_Z = (HEIGHT - HDHR_H) / 2 - TRAY_T    # underside; centres the device in the panel
+TRAY_Z = (HEIGHT - HDHR_H) / 2 - TRAY_T    # underside; centers the device in the panel
 TRAY_X = -TRAY_W / 2                       # left edge; the tray sits in the middle
 TRAY_END = THICK_T + HDHR_D + CLEAR
 

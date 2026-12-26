@@ -27,14 +27,14 @@ MAC_N, SSD_N = 0.73 * 9.81, 0.25 * 9.81    # M4 Pro; D700 plus a drive
 
 
 def geometry(model):
-    """Solid, screw heights, Mac centre, has SSD, ear thickness."""
+    """Solid, screw heights, Mac center, has SSD, ear thickness."""
     if model == "upper-no-ssd":
         v = s.VARIANTS["duo-upper"]
-        return s.build(**v), v["holes"], s.mac_centre(False), False, s.EAR_T
+        return s.build(**v), v["holes"], s.mac_center(False), False, s.EAR_T
     v = dict(s.VARIANTS["duo-upper-ssd" if model == "upper" else "duo-lower-ssd"])
     if model.startswith("ear"):
         v["ear_t"] = float(model[3:])
-    p, cx = s.build(**v), s.mac_centre(True)
+    p, cx = s.build(**v), s.mac_center(True)
     if model == "no-tie":
         p -= s.box(s.ssd_x()[1], cx - s.BODY_W / 2, s.THICK_T, 200, s.Z0 - 20, s.WALL_TOP)
     if model == "no-ribs":
@@ -79,9 +79,9 @@ def find_contact(C, w0, patches, pts, cx, force, moment_at, use):
     """Push on each patch: no pull, no overlap, and the rigid Mac in balance. Friction is ignored."""
     import quadprog
     k = [i for i, p in enumerate(patches) if p[0] in use]
-    centre = np.array([cx, 63.5, 28.0])
-    R = np.array([np.r_[patches[i][2], np.cross(pts[i] - centre, patches[i][2])] if patches[i][0] == "mac" else np.zeros(6) for i in k])
-    W = np.r_[force, np.cross(np.array(moment_at) - centre, force)] + np.r_[0, 0, -MAC_N, 0, 0, 0]
+    center = np.array([cx, 63.5, 28.0])
+    R = np.array([np.r_[patches[i][2], np.cross(pts[i] - center, patches[i][2])] if patches[i][0] == "mac" else np.zeros(6) for i in k])
+    W = np.r_[force, np.cross(np.array(moment_at) - center, force)] + np.r_[0, 0, -MAC_N, 0, 0, 0]
     G = C[np.ix_(k, k)]; G = (G + G.T) / 2 + 1e-7 * np.eye(len(k))
     R = R / np.r_[1, 1, 1, 50, 50, 50]; W = W / np.r_[1, 1, 1, 50, 50, 50]
     play = np.array([patches[i][3] for i in k])
@@ -147,7 +147,7 @@ def main():
             names.append((label, name, lam))
     steps = solve(wd, "final", model, runs)
 
-    # stress right at the clamped screw patches is an artefact of fixing them rigidly
+    # stress right at the clamped screw patches is an artifact of fixing them rigidly
     from scipy.spatial import cKDTree
     ok = cKDTree(xyz[fixed]).query(xyz)[0] > 3.0
     tops = [int(np.argmin(np.linalg.norm(xyz - [cx + sx * 66.5, 118, s.WALL_TOP], axis=1))) for sx in (-1, 1)]

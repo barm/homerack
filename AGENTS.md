@@ -15,3 +15,4 @@
   copy shapes out of it, in the others or in `common/`. Keep the credit to Sp3lllz in its README, in its model script and in
   the notes of any release with its files. Don't commit the original mesh.
 - Don't name private repos, hosts or paths in files, commits, issues or pull requests here.
+- Use US spelling everywhere, code names included: center, not centre.

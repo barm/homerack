@@ -28,7 +28,7 @@ def mesh_of(shape):
 def pair(ssds):
     """Both shelves with their Macs, and SSDs if asked."""
     tail = "-ssd" if ssds else ""
-    devices = [(mesh_of(mac(s.mac_centre(ssds))), MAC)] + ([(mesh_of(ssd(s.FLOOR + s.SSD_H)), SSD)] if ssds else [])
+    devices = [(mesh_of(mac(s.mac_center(ssds))), MAC)] + ([(mesh_of(ssd(s.FLOOR + s.SSD_H)), SSD)] if ssds else [])
     return [(load(f"duo-lower{tail}"), BLUE), (load(f"duo-upper{tail}", PITCH), TAN)] + \
         [(m.translate((0, 0, dz)), c) for dz in (0, PITCH) for m, c in devices]
 

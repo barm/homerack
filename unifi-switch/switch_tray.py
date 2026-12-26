@@ -21,7 +21,7 @@ HEIGHT, EDGE = U - PANEL_GAP, EAR_THICK_W / 2
 SWITCH_W, SWITCH_D, SWITCH_H, SWITCH_R = 212.9, 76.1, 32.5, 14.0      # R rounds its corners, seen from above
 UNDERSIDE = [(0, 23.0), (.9, 13.2), (1.5, 10.7), (2.5, 8.0), (3.5, 5.9), (4.5, 4.2), (6, 2.2), (8, .3), (10, 0)]   # (height, how far in the sides are)
 UNDERSIDE_Y = [(0, 21.4), (.9, 10.0), (1.5, 7.0), (2.5, 3.7), (3.5, 1.5), (4.5, .5), (6, 0), (10, 0)]              # the same at the front and back
-PORTS = [-80.9 + i * 14.28 for i in range(8)] + [40.25]               # centres; the last one is the PoE input
+PORTS = [-80.9 + i * 14.28 for i in range(8)] + [40.25]               # centers; the last one is the PoE input
 USB_C, LED, RESET = 78.3, -93.9, 88.6
 FEET = (80.3, 85.6)                        # rubber strips, distance from the middle
 
