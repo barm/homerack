@@ -1,4 +1,4 @@
-"""Parametric 10-inch rack shelf for an M4 Mac mini, with an optional SSD cradle.
+"""Two M4 Mac minis in 3U of a 10-inch rack: a pair of parametric 1.5U shelves, each with an optional SSD cradle.
 
 Remixed from "Mac Mini M4 10 Inch Rack (New Versions!)" by Sp3lllz, licensed CC BY-NC 4.0:
 https://www.printables.com/model/1154323-mac-mini-m4-10-inch-rack-new-versions
@@ -6,7 +6,7 @@ Redrawn from its measurements and changed; README.md lists the changes. This fol
 
 Units mm. X = rack width (0 = panel centre), Y = depth (0 = front face, which goes on the print bed), Z = up in the rack.
 
-    uv run --python 3.12 --with build123d shelf.py
+    uv run --python 3.12 --with build123d duo.py
 """
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -198,15 +198,15 @@ ORIG = [12.0, 27.8, 43.8]
 EARS = dict(ear_t=EAR_T, ear_blend=EAR_BLEND, thick_w=EAR_THICK_W, face_r=FACE_R)
 
 VARIANTS = {
-    "solo": dict(panel_z0=Z0, panel_z1=50, holes=ORIG),
-    "solo-ssd": dict(panel_z0=Z0, panel_z1=50, holes=ORIG, ssd=True),
+    "original-height": dict(panel_z0=Z0, panel_z1=50, holes=ORIG),
+    "original-height-ssd": dict(panel_z0=Z0, panel_z1=50, holes=ORIG, ssd=True),
     "duo-lower-ssd": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=LOWER, ssd=True, **EARS),
     "duo-upper-ssd": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=UPPER, ssd=True, **EARS),
     "duo-lower": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=LOWER, **EARS),
     "duo-upper": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=UPPER, **EARS),
 }
 
-ALL = {"replica": dict(panel_z0=Z0, panel_z1=50, holes=ORIG, cx=1.5), **VARIANTS}
+ALL = {"original": dict(panel_z0=Z0, panel_z1=50, holes=ORIG, cx=1.5), **VARIANTS}
 
 
 def export(name):

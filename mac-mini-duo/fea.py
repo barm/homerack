@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-import shelf as s                          # first: it adds ../common to the path
+import duo as s                            # first: it adds ../common to the path
 from build123d import export_step
 from stress import (LAYER_STRENGTH, RHO, STRENGTH, boundary_faces, merge, mesh, solve, to_ccx_order, uniform, von_mises)
 
@@ -32,7 +32,7 @@ MAC_N, SSD_N = 0.73 * 9.81, 0.25 * 9.81    # M4 Pro; D700 plus a drive
 def geometry(model):
     """Solid, screw heights, Mac centre, has SSD, ear thickness."""
     if model.startswith("original"):
-        v = dict(s.VARIANTS["solo"], ear_blend=s.EAR_BLEND if "blend" in model else 0.0)
+        v = dict(s.VARIANTS["original-height"], ear_blend=s.EAR_BLEND if "blend" in model else 0.0)
         return s.build(**v), v["holes"], 0.0, False, s.PANEL_T
     if model == "upper-no-ssd":
         v = s.VARIANTS["duo-upper"]
