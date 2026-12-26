@@ -2,7 +2,7 @@
 
     uv run --python 3.12 --with build123d check.py
 """
-import shelf as s
+import duo as s
 from build123d import *
 
 PITCH = 1.5 * s.U

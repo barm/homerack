@@ -1,21 +1,22 @@
-# mac-mini-shelf
+# mac-mini-duo
 
-One M4 Mac mini per shelf, with or without a UGREEN D700 SSD enclosure beside it. Two shelves stack in 3U.
+Two M4 Mac minis in 3U, one above the other. Each sits on its own 1.5U shelf, with or without a UGREEN D700 SSD enclosure
+beside it.
 
 ![Preview](docs/preview.png)
 
 ```bash
-uv run --python 3.12 --with build123d shelf.py     # STEP and STL files in out/
+uv run --python 3.12 --with build123d duo.py       # STEP and STL files in out/
 uv run --python 3.12 --with build123d check.py     # fit checks
-uv run --python 3.12 ../common/slice.py out/duo-lower-ssd-print.stl
+uv run --python 3.12 ../common/slice.py out/duo-lower-print.stl
 ```
 
 | File | What it is |
 |---|---|
-| `duo-lower-ssd`, `duo-upper-ssd` | the 1.5U pair; they differ only in their screw holes |
-| `duo-lower`, `duo-upper` | the same without the SSD |
-| `solo-ssd`, `solo` | the original height, with and without the SSD |
-| `replica` | the original redrawn, for comparison |
+| `duo-lower`, `duo-upper` | the pair of 1.5U shelves; they differ only in their screw holes |
+| `duo-lower-ssd`, `duo-upper-ssd` | the same with room for an SSD enclosure; a pair can mix the two kinds |
+| `original-height`, `original-height-ssd` | one Mac at the original design's 52 mm height, not made to stack in 3U |
+| `original` | the original redrawn, for comparison |
 
 - **Printing:** use the `out/*-print.stl` files, already turned front face down. No supports, PETG, 3 walls, 15% gyroid.
   Slow down between 107 and 127 mm for the flat span at the back of the Mac opening; `slice.py` does this by default.

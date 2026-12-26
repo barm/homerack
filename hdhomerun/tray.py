@@ -13,10 +13,10 @@ from pathlib import Path
 
 from build123d import *
 
-for folder in ("mac-mini-shelf", "common"):
+for folder in ("mac-mini-duo", "common"):
     sys.path.insert(1, str(Path(__file__).resolve().parent.parent / folder))
 from rack import EAR_T, HOLE_X, PANEL_GAP, THICK_T, U, UNIT_HOLES, box, buttress, panel_1u, stadium_y  # noqa: E402,F401
-from shelf import cradle  # noqa: E402
+from duo import cradle  # noqa: E402
 
 HEIGHT = U - PANEL_GAP
 

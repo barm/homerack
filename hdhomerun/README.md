@@ -17,7 +17,7 @@ uv run --python 3.12 ../common/slice.py out/hdhomerun-print.stl --slow 0
 
 ## Credit and license
 
-The tray is the [Mac mini shelf](../mac-mini-shelf)'s cradle, which is remixed from
+The tray is the [Mac mini shelf](../mac-mini-duo)'s cradle, which is remixed from
 [Mac Mini M4 10 Inch Rack (New Versions!)](https://www.printables.com/model/1154323-mac-mini-m4-10-inch-rack-new-versions)
 by [Sp3lllz](https://www.printables.com/@Sp3lllz_2847772), licensed
 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). This folder has the [same license](LICENSE).
