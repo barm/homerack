@@ -1,6 +1,6 @@
 # patch-panel
 
-A 1U patch panel for 9 UniFi Cat6A keystone couplers. They sit in a single row, centerd over ports 1 to 8 of a UniFi Flex
+A 1U patch panel for 9 UniFi Cat6A keystone couplers. They sit in a single row, centered over ports 1 to 8 of a UniFi Flex
 2.5G 8 switch below, with one more for its PoE input.
 
 ![Preview](docs/preview.png)

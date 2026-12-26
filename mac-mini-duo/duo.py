@@ -95,7 +95,7 @@ def ssd_x():
 
 
 def mac_center(ssd):
-    """The Mac stays centerd unless the SSD needs the room, then moves right just enough."""
+    """The Mac stays centered unless the SSD needs the room, then moves right just enough."""
     cx = max(0.0, ssd_x()[1] + SSD_GAP + BODY_W / 2) if ssd else 0.0
     assert cx + BODY_W / 2 <= SIDE_LIMIT + .01, "SSD too wide to sit flat beside the Mac"
     return cx
