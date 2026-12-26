@@ -99,23 +99,6 @@ It prints sitting on its floor, not face down like the others, so the back wall 
 clean it to the edges. Use four screws a side. `--walls 6` makes the walls and ears solid. Don't lower it: hollow
 ears are much weaker.
 
-## [printer](printer)
+## Printing from the command line
 
-`p1s.py` runs a Bambu P1S over the local network: status, camera, light, and printing.
-Printing, pausing and stopping need LAN Only Mode and Developer Mode on the printer; in cloud mode it refuses them (error 0502-4007). The access code (on the printer's screen) stays in the login keychain; `setup` saves the address and certificate.
-
-```bash
-security add-generic-password -a bambu -s bambu-p1s-access-code -w    # asks for the code
-printer/p1s.py setup PRINTER_IP
-printer/p1s.py status            # --json for everything
-printer/p1s.py camera bed.jpg --light    # one picture, with the light on; may need LAN live view turned on
-printer/p1s.py light on
-printer/p1s.py print part.3mf --slot A4    # checks the sliced file and the filament; add --plate-checked to upload and start
-printer/p1s.py pause                       # or resume, stop
-uv run --python 3.12 printer/test_p1s.py    # tests, against a fake printer
-```
-
-Look at the plate before every print: it must be on, with nothing on it. The camera can't see it while the bed is down after a print.
-
-Tried on a P1S on a separate IoT network that the Mac can reach: status, camera, light, uploading, and a harmless print
-command. Starting, pausing and stopping a real print are only tested against the fake printer so far.
+`p1s.py`, which sends sliced files to a Bambu P1S over the local network, is now in [barm/bambu](https://github.com/barm/bambu).
