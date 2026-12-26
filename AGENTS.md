@@ -1,10 +1,11 @@
 # Working in homerack
 
-- Each folder is one mount: a model script (`duo.py`, `trio.py`, `tray.py`, `patch_panel.py`, `open_shelf.py`), `check.py`,
-  `fea.py`, `render.py` and a README with a picture. `out/` and `fea/` are generated and not committed.
+- Each folder is one mount: a model script (`duo.py`, `trio.py`, `tray.py`, `patch_panel.py`, `switch_tray.py`,
+  `open_shelf.py`), `check.py`, `fea.py`, `render.py` and a README with a picture. `out/` and `fea/` are generated and not
+  committed.
 - After changing a model, run its `check.py`, then `render.py` to refresh `docs/preview.png`. In `mac-mini-duo` and
   `mac-mini-trio`, run the model script first: `render.py` reads `out/`.
-- A change in `common/` affects every mount, so run all five `check.py`.
+- A change in `common/` affects every mount, so run all six `check.py`.
 - X is rack width (seen from the front, left is negative), Y is depth, Z is up. In `mac-mini-duo`, z = 0 is the underside of
   the Mac's foot, which hangs in the round opening, and the Mac's top is z = 50. In the others it's the bottom of the rack space.
 - Parts print front face down with no supports, so Y is the build direction. Anything facing -Y is an
