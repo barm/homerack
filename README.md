@@ -8,6 +8,7 @@
 | [mac-mini-trio](mac-mini-trio): three M4 Mac minis, side by side on edge | 3U | Not yet | MIT or Apache 2.0 |
 | [hdhomerun](hdhomerun): an HDHomeRun Flex Duo | 1U | An earlier, looser version | [CC BY-NC 4.0](hdhomerun/LICENSE) |
 | [patch-panel](patch-panel): 9 UniFi Cat6A keystone couplers | 1U | Yes | MIT or Apache 2.0 |
+| [unifi-switch](unifi-switch): a UniFi Flex 2.5G 8 switch | 1U | Not yet | MIT or Apache 2.0 |
 | [shelf-2u](shelf-2u): a plain shelf | 2U | Yes | MIT or Apache 2.0 |
 
 <p>
@@ -15,6 +16,7 @@
 <a href="mac-mini-trio"><img src="mac-mini-trio/docs/preview.png" width="49%" alt="Three Mac minis on edge in 3U"></a>
 <a href="hdhomerun"><img src="hdhomerun/docs/preview.png" width="49%" alt="HDHomeRun mount"></a>
 <a href="patch-panel"><img src="patch-panel/docs/preview.png" width="49%" alt="Patch panel with couplers"></a>
+<a href="unifi-switch"><img src="unifi-switch/docs/preview.png" width="49%" alt="Mount for a UniFi Flex 2.5G 8 switch"></a>
 <a href="shelf-2u"><img src="shelf-2u/docs/preview.png" width="49%" alt="2U shelf"></a>
 </p>
 

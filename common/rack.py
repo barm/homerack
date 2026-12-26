@@ -26,11 +26,12 @@ def stadium_y(w, y0, y1, height):
     return Pos(0, (y0 + y1) / 2, 0) * extrude(SlotOverall(y1 - y0, w, rotation=90), height)
 
 
-def panel_1u():
-    """A 1U front panel with screw ears; z = 0 is its bottom edge."""
+def panel_1u(thick=THICK_T):
+    """A 1U front panel with screw ears; z = 0 is its bottom edge. thick is its depth between the rails: EAR_T for a flat plate."""
     edge, height = EAR_THICK_W / 2, U - PANEL_GAP
-    p = box(-edge, edge, 0, THICK_T, 0, height) + box(-PANEL_W / 2, PANEL_W / 2, 0, EAR_T, 0, height)
-    p = fillet([e for e in p.edges().filter_by(Axis.Z) if abs((e @ .5).Y - EAR_T) < .01 and abs(abs((e @ .5).X) - edge) < .01], EAR_BLEND)
+    p = box(-edge, edge, 0, thick, 0, height) + box(-PANEL_W / 2, PANEL_W / 2, 0, EAR_T, 0, height)
+    if thick > EAR_T:
+        p = fillet([e for e in p.edges().filter_by(Axis.Z) if abs((e @ .5).Y - EAR_T) < .01 and abs(abs((e @ .5).X) - edge) < .01], EAR_BLEND)
     p = fillet([e for e in p.edges().filter_by(Axis.Y) if abs(abs((e @ .5).X) - PANEL_W / 2) < .01], FACE_R)
     for h in UNIT_HOLES:
         for sx in (-1, 1):
