@@ -15,8 +15,6 @@ uv run --python 3.12 ../common/slice.py out/duo-lower-print.stl
 |---|---|
 | `duo-lower`, `duo-upper` | the pair of 1.5U shelves; they differ only in their screw holes |
 | `duo-lower-ssd`, `duo-upper-ssd` | the same with room for an SSD enclosure; a pair can mix the two kinds |
-| `original-height`, `original-height-ssd` | one Mac at the original design's 52 mm height, not made to stack in 3U |
-| `original` | the original redrawn, for comparison |
 
 - **Printing:** use the `out/*-print.stl` files, already turned front face down. No supports, PETG, 3 walls, 15% gyroid.
   Slow down between 107 and 127 mm for the flat span at the back of the Mac opening; `slice.py` does this by default.

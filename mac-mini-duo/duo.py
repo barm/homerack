@@ -22,9 +22,16 @@ Z0, FLOOR, WALL_TOP = -2.0, 6.5, 50.0      # underside, Mac rests here, wall top
 BODY_W, BODY_D, BODY_R = 140.0, 133.0, 15.0
 POCKET_W, POCKET_R = 127.4, 25.2           # Mac is 127 x 127
 REAR_OPEN_W = 97.0
-PANEL_T, THICK_W = 3.0, 220.0              # ear thickness and thick section at the original height
 
-# --- 1.5U shelves: Mac top flush with the panel, all the spare height in the base ---
+# --- 1.5U panels: Mac top flush with the panel, all the spare height in the base ---
+# The split between the two lands on the middle hole of the second unit, which leaves each panel
+# four holes, and the upper pattern mirrors the lower one.
+HALF = 1.5 * U
+PANEL_Z0, PANEL_Z1 = WALL_TOP - (HALF - PANEL_GAP), WALL_TOP
+BASE = PANEL_Z0 - PANEL_GAP / 2            # rack-unit boundary in part coordinates
+RACK_HOLES = [u * U + h for u in range(3) for h in UNIT_HOLES]
+LOWER = [BASE + h for h in RACK_HOLES if h < HALF - 3]
+UPPER = [BASE + h - HALF for h in RACK_HOLES if h > HALF + 3]
 # z = 0 is the bottom of the Mac's foot, which sits down in the round opening; the body rests
 # on FLOOR and its top is at z = 50, level with the walls and the panel as in the original.
 # Macs drop in from above, so load each one before mounting the shelf over it.
@@ -38,7 +45,6 @@ SSD_W, SSD_L, SSD_H = 66.0, 122.0, 27.0    # width across the rack, length, thic
 SSD_CLEAR = 0.6                            # total clearance on width and length
 SSD_WALL, SSD_LIP, SSD_FRONT = 3.0, 3.0, THICK_T
 SIDE_LIMIT = 109.0                         # nothing behind the panel goes wider than this
-VENT_WEB = 7.0                             # solid panel left above the channel slot
 TIE_SLOTS = ((20, 59), (69, 108))          # slots in the floor strip joining the cradles
 MAC_VENT_H, MAC_VENT_Z = 24.0, 28.0        # opening in the Mac wall facing the SSD
 SSD_GAP = 5.4                              # smallest air gap between the two cradles
@@ -95,68 +101,56 @@ def mac_centre(ssd):
     return cx
 
 
-def build(panel_z0, panel_z1, holes, cx=None, ssd=False, ear_t=PANEL_T, ear_blend=0.0, thick_w=THICK_W, face_r=0.0):
-    """cx shifts the cradle on the panel; the original has it 1.5 mm off centre."""
-    thick_cx = cx or 0.0
-    cx = mac_centre(ssd) if cx is None else cx
-    room = thick_w / 2 - (cx + BODY_W / 2)
+def build(holes, ssd=False, ear_t=EAR_T):
+    """One shelf, with its screw slots at the heights in holes."""
+    cx, edge = mac_centre(ssd), EAR_THICK_W / 2
+    room = edge - (cx + BODY_W / 2)
     right = 15 if room >= 15 else (room if room >= 2 else 0)
     body = cradle(cx - BODY_W / 2, cx + BODY_W / 2, BODY_D, BODY_R, 5, (0 if ssd else 15, right))
     body = lipped_rear(body, cx)
 
-    panel = box(thick_cx - thick_w / 2, thick_cx + thick_w / 2, 0, THICK_T, panel_z0, panel_z1)
-    panel += box(-PANEL_W / 2, PANEL_W / 2, 0, ear_t, panel_z0, panel_z1)
-    if ear_blend:
-        panel = fillet([e for e in panel.edges().filter_by(Axis.Z) if abs((e @ .5).Y - ear_t) < .01
-                        and abs(abs((e @ .5).X - thick_cx) - thick_w / 2) < .01], ear_blend)
-    if face_r:
-        panel = fillet([e for e in panel.edges().filter_by(Axis.Y) if abs(abs((e @ .5).X) - PANEL_W / 2) < .01], face_r)
+    panel = box(-edge, edge, 0, THICK_T, PANEL_Z0, PANEL_Z1)
+    panel += box(-PANEL_W / 2, PANEL_W / 2, 0, ear_t, PANEL_Z0, PANEL_Z1)
+    panel = fillet([e for e in panel.edges().filter_by(Axis.Z) if abs((e @ .5).Y - ear_t) < .01
+                    and abs(abs((e @ .5).X) - edge) < .01], EAR_BLEND)
+    panel = fillet([e for e in panel.edges().filter_by(Axis.Y) if abs(abs((e @ .5).X) - PANEL_W / 2) < .01], FACE_R)
     part = body + panel
-    part -= Pos(cx, 63.5, FLOOR) * extrude(RectangleRounded(POCKET_W, POCKET_W, POCKET_R), panel_z1 - FLOOR + 5)
+    part -= Pos(cx, 63.5, FLOOR) * extrude(RectangleRounded(POCKET_W, POCKET_W, POCKET_R), PANEL_Z1 - FLOOR + 5)
     if ssd:
         # tie the two cradle floors together; overlaps both rounded rims so no groove is left
         x0, x1 = ssd_x()[1], cx - BODY_W / 2
         tie = box(x0 - 2.5, x1 + 5, 0, BODY_D - BODY_R, Z0, FLOOR)
         part += fillet(tie.edges().filter_by(Axis.X).group_by(Axis.Y)[-1], 2.5)
-    opening = floor_opening(cx)
-    if panel_z0 < Z0:                      # deeper base: keep the front strip solid
-        opening -= box(-200, 200, -100, THICK_T, panel_z0 - 20, Z0)
-        part -= opening
-        part += box(cx - BODY_W / 2, cx + BODY_W / 2, 0, 6, panel_z0, FLOOR)
-        part = add_ribs(part, cx, panel_z0, ssd)
-        # intakes through the strip, straight into the space under the Mac
-        for i in range(INTAKES):
-            x = cx + (i - (INTAKES - 1) / 2) * INTAKE_PITCH
-            part -= Pos(x, -1, Z0 - INTAKE_H / 2) * Rot(-90, 0, 0) * extrude(SlotOverall(INTAKE_W, INTAKE_H), THICK_T + 3)
-    else:
-        part -= opening
+    part -= floor_opening(cx) - box(-200, 200, -100, THICK_T, PANEL_Z0 - 20, Z0)      # the strip at the front stays solid
+    part += box(cx - BODY_W / 2, cx + BODY_W / 2, 0, 6, PANEL_Z0, FLOOR)
+    part = add_ribs(part, cx, ssd)
+    # intakes through the strip, straight into the space under the Mac
+    for i in range(INTAKES):
+        x = cx + (i - (INTAKES - 1) / 2) * INTAKE_PITCH
+        part -= Pos(x, -1, Z0 - INTAKE_H / 2) * Rot(-90, 0, 0) * extrude(SlotOverall(INTAKE_W, INTAKE_H), THICK_T + 3)
     if ssd:
-        part = add_channel_vents(add_ssd(part), cx, panel_z1, panel_z0 < Z0)
+        part = add_channel_vents(add_ssd(part), cx)
     for z in holes:
         for sx in (-1, 1):
             part -= Pos(sx * HOLE_X, 0, z) * Rot(90, 0, 0) * extrude(SlotOverall(SLOT_W, SLOT_H), 20, both=True)
     return part
 
 
-def add_ribs(part, cx, panel_z0, ssd):
+def add_ribs(part, cx, ssd):
     """Buttresses under the cradle walls, deepest at the panel where the load peaks."""
-    flare = Pos(cx, 63.5, panel_z0 - 1) * extrude(Circle(57.3 + 8.49), Z0 - panel_z0 + 9)
+    flare = Pos(cx, 63.5, PANEL_Z0 - 1) * extrude(Circle(57.3 + 8.49), Z0 - PANEL_Z0 + 9)
     for sx in (-1, 1):
-        part += buttress(cx + sx * BODY_W / 2, -sx, RIB_W, 5, panel_z0, Z0, RIB_END) - flare
+        part += buttress(cx + sx * BODY_W / 2, -sx, RIB_W, 5, PANEL_Z0, Z0, RIB_END) - flare
     if ssd:
         x0, x1 = ssd_x()
-        part += buttress(x0, 1, RIB_W, 2.5, panel_z0, Z0, RIB_END)
-        part += buttress(x1, -1, RIB_W, 2.5, panel_z0, Z0, RIB_END)
+        part += buttress(x0, 1, RIB_W, 2.5, PANEL_Z0, Z0, RIB_END)
+        part += buttress(x1, -1, RIB_W, 2.5, PANEL_Z0, Z0, RIB_END)
     return part
 
 
-def add_channel_vents(part, cx, panel_top, intakes):
+def add_channel_vents(part, cx):
     """Openings around the channel between the cradles."""
     x0, x1 = ssd_x()[1], cx - BODY_W / 2
-    lo, hi = FLOOR + 4, panel_top - VENT_WEB
-    if not intakes:                        # no room below the Mac, so feed the channel from the front
-        part -= Pos((x0 + x1) / 2, 0, (lo + hi) / 2) * Rot(90, 0, 0) * extrude(
-            SlotOverall(hi - lo, x1 - x0, rotation=90), THICK_T + 1, both=True)
     # floor slots so air rises through the channel; solid ties stay at the front, middle and back
     for y0, y1 in TIE_SLOTS:
         part -= Pos((x0 + x1) / 2, 0, Z0 - 5) * stadium_y(x1 - x0, y0, y1, FLOOR - Z0 + 6)
@@ -185,34 +179,18 @@ def add_ssd(part):
     return part
 
 
-# Two shelves share 3U, so each panel is 1.5U. The split lands on the middle hole of the second
-# unit, which leaves each panel four holes, and the upper pattern mirrors the lower one.
-HALF = 1.5 * U
-DUO_Z0 = WALL_TOP - (HALF - PANEL_GAP)     # panel top level with the Mac
-BASE = DUO_Z0 - PANEL_GAP / 2                  # rack-unit boundary in part coordinates
-RACK_HOLES = [u * U + h for u in range(3) for h in UNIT_HOLES]
-LOWER = [BASE + h for h in RACK_HOLES if h < HALF - 3]
-UPPER = [BASE + h - HALF for h in RACK_HOLES if h > HALF + 3]
-ORIG = [12.0, 27.8, 43.8]
-
-EARS = dict(ear_t=EAR_T, ear_blend=EAR_BLEND, thick_w=EAR_THICK_W, face_r=FACE_R)
-
 VARIANTS = {
-    "original-height": dict(panel_z0=Z0, panel_z1=50, holes=ORIG),
-    "original-height-ssd": dict(panel_z0=Z0, panel_z1=50, holes=ORIG, ssd=True),
-    "duo-lower-ssd": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=LOWER, ssd=True, **EARS),
-    "duo-upper-ssd": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=UPPER, ssd=True, **EARS),
-    "duo-lower": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=LOWER, **EARS),
-    "duo-upper": dict(panel_z0=DUO_Z0, panel_z1=DUO_Z0 + HALF - PANEL_GAP, holes=UPPER, **EARS),
+    "duo-lower": dict(holes=LOWER),
+    "duo-upper": dict(holes=UPPER),
+    "duo-lower-ssd": dict(holes=LOWER, ssd=True),
+    "duo-upper-ssd": dict(holes=UPPER, ssd=True),
 }
-
-ALL = {"original": dict(panel_z0=Z0, panel_z1=50, holes=ORIG, cx=1.5), **VARIANTS}
 
 
 def export(name):
     out = Path(__file__).parent / "out"
     out.mkdir(exist_ok=True)
-    p = build(**ALL[name])
+    p = build(**VARIANTS[name])
     assert p.is_valid and len(p.solids()) == 1, name
     export_step(p, str(out / f"{name}.step"))
     export_stl(p, str(out / f"{name}.stl"), tolerance=0.01, angular_tolerance=0.06)
@@ -225,5 +203,5 @@ def export(name):
 
 if __name__ == "__main__":
     with ProcessPoolExecutor(4) as pool:
-        for line in pool.map(export, ALL):
+        for line in pool.map(export, VARIANTS):
             print(line)
