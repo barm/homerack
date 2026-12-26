@@ -1,9 +1,9 @@
-"""Build a Bambu Studio project for a shelf and slice it, to get real filament and time figures.
+"""Build a Bambu Studio project for a part and slice it, to get real filament and time figures.
 
-    uv run --python 3.12 slice.py out/duo-lower-ssd-print.stl [options]
+    uv run --python 3.12 ../common/slice.py out/duo-lower-ssd-print.stl [options]     # from the part's own folder
 
-Needs `bambu-studio` (nix-public#bambu-studio), or its path in BAMBU. The project prints
-slowly through the flat span at the back of the Mac's opening, and --solid can make the front panel solid.
+Needs `bambu-studio` (nix-public#bambu-studio), or its path in BAMBU. The defaults suit the
+Mac shelves: they print slowly through the flat span at the back of the Mac's opening. --solid can make the front panel solid.
 """
 import argparse, json, os, re, shutil, struct, subprocess, tempfile, zipfile
 from pathlib import Path

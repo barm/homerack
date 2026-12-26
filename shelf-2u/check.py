@@ -4,7 +4,7 @@
 """
 import open_shelf as t
 from build123d import *
-from shelf import RACK_OPENING
+from rack import RACK_OPENING
 
 RACK_DEPTH = 305.0                         # about 12 inches, per the user
 s = t.shelf()

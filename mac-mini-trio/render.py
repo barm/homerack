@@ -29,7 +29,7 @@ def main():
         for m, c in items:
             p.add_mesh(m, color=c, smooth_shading=True, split_sharp_edges=True, feature_angle=30)
         p.camera_position = [pos, (0, 65, 66), (0, 0, 1)]
-        p.reset_camera(); p.camera.zoom(1.3)
+        p.reset_camera(); p.camera.zoom(1.1)
     (HERE / "docs").mkdir(exist_ok=True)
     p.screenshot(HERE / "docs" / "preview.png")
 

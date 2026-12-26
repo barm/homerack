@@ -12,10 +12,10 @@ from pathlib import Path
 from build123d import *
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "mac-mini-shelf"))
-from shelf import EAR_BLEND, EAR_T, FACE_R, HOLE_X, PANEL_GAP, PANEL_W, RACK_OPENING, SLOT_H, SLOT_W, U, UNIT_HOLES, box  # noqa: E402,F401
+sys.path.insert(1, str(HERE.parent / "common"))
+from rack import EAR_BLEND, EAR_T, FACE_R, HOLE_X, PANEL_GAP, PANEL_W, RACK_OPENING, SLOT_H, SLOT_W, U, UNIT_HOLES, box  # noqa: E402,F401
 
-# --- the Mac: 127 x 127 x 50, of which the round foot is 6.5 (as in ../mac-mini-shelf, from the original mesh) ---
+# --- the Mac: 127 x 127 x 50, of which the round foot is 6.5 (thicknesses not checked with calipers yet) ---
 MAC, MAC_R, BODY_H, FOOT_H, FOOT_R = 127.0, 25.0, 43.5, 6.5, 57.2
 PLAY, PLAY_X = 0.2, 0.4                    # clearance a side: around the outline, and across the thickness
 
@@ -30,7 +30,7 @@ BAY = (WIDTH - (BAYS + 1) * WALL) / BAYS
 SLOT = BODY_H + 2 * PLAY_X                 # room for the body
 AIR = BAY - SLOT - FOOT_H                  # open space beside the foot
 FIN = 4.0                                  # guides against the underside, outside the foot
-WINDOW_H, REAR_H = 93.0, 97.0              # openings for the front face and the ports (97 is the original's rear opening)
+WINDOW_H, REAR_H = 93.0, 97.0              # openings for the front face and the ports (97 clears the ports)
 VENTS, VENT_W, VENT_WEB = 3, 13.0, 5.0
 BRACE = 14.0                               # 45 degree corner braces at the top of the air gaps
 RIM_W, RIM_H = 5.0, 4.0                    # stiffening rim along the top of each wall, beside the air gap

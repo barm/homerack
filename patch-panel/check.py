@@ -1,27 +1,22 @@
-"""Fit checks for the network mounts.
+"""Fit checks for the patch panel.
 
     uv run --python 3.12 --with build123d --with shapely check.py
 """
 import heapq
 from functools import lru_cache
 
-import network as n
+import patch_panel as n
 from build123d import *
+from rack import EAR_T, RACK_OPENING
 from shapely import affinity
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 from shapely.prepared import prep
-from shelf import RACK_OPENING
 
 
 def vol(a, b):
     r = a & b
     return round(sum(q.volume for q in r.solids()), 2) if r else 0
-
-
-def device(x0, top=0.0):
-    x, z = x0 + n.WALL + n.CLEAR / 2, n.TRAY_Z + n.TRAY_T + .01
-    return n.box(x, x + n.HDHR_W, n.THICK_T + n.CLEAR / 2, n.THICK_T + n.CLEAR / 2 + n.HDHR_D, z, z + n.HDHR_H + top)
 
 
 def insertion(part, x, oversize=0.0):
@@ -93,19 +88,16 @@ def main():
         if not ok:
             failed.append(name)
 
-    built = {k: f() for k, f in n.MOUNTS.items()}
-    trays = {"hdhomerun": -n.TRAY_W / 2}
+    built = {k: f() for k, f in n.PARTS.items()}
     rows = {"patch-panel": n.ROW}
     for k, p in built.items():
         check(f"{k}: one valid solid", p.is_valid and len(p.solids()) == 1)
         if k == "coupler-test":
             continue
-        b = (p & n.box(-200, 200, n.EAR_T + 1e-5, 200, -100, 100)).bounding_box()
+        b = (p & n.box(-200, 200, EAR_T + 1e-5, 200, -100, 100)).bounding_box()
         side = RACK_OPENING / 2 - max(abs(b.min.X), b.max.X)
         check(f"{k}: clears the rack rails ({side:.2f} mm a side)", side > 0.4)
         check(f"{k}: stays inside 1U", p.bounding_box().min.Z > -.01 and p.bounding_box().max.Z < n.HEIGHT + .01)
-    for k, x0 in trays.items():
-        check(f"{k}: HDHomeRun fits and drops straight in", vol(built[k], device(x0, 60)) == 0)
     for k, places in rows.items():
         p = built[k]
         seated = [n.coupler(x, z) for x, z in places]

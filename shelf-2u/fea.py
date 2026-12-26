@@ -1,4 +1,4 @@
-"""3D stress model of the 2U shelf, using the mesher and solver in ../mac-mini-shelf/fea.py.
+"""3D stress model of the 2U shelf, using the mesher and solver in ../common/stress.py.
 
     uv run --python 3.12 --with build123d --with gmsh --with scipy --with quadprog fea.py [--h 5] [--screws 2]
 
@@ -7,18 +7,17 @@ The floor is mostly infill, so by default it's modelled as a solid one of the sa
 skins, 3 layers below and 5 above); --solid uses the drawn thickness.
 Walls and ears count as solid, which is only true when sliced with --walls 6.
 """
-import argparse, importlib.util, time
+import argparse, time
 from pathlib import Path
 
 import numpy as np
 from scipy.spatial import cKDTree
 
-import open_shelf as t
+import open_shelf as t  # first: it adds ../common to the path
+import stress as f
 from build123d import export_step
 
 HERE = Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location("shelf_fea", HERE.parent / "mac-mini-shelf" / "fea.py")
-f = importlib.util.module_from_spec(spec); spec.loader.exec_module(f)
 TOP = (t.UNITS - 1) * t.U
 SCREWS = {2: (t.UNIT_HOLES[0], TOP + t.UNIT_HOLES[-1]), 4: (t.UNIT_HOLES[0], t.UNIT_HOLES[-1], TOP + t.UNIT_HOLES[0], TOP + t.UNIT_HOLES[-1])}
 

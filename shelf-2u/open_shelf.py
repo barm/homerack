@@ -2,17 +2,17 @@
 
     uv run --python 3.12 --with build123d open_shelf.py
 
-Axes as in ../mac-mini-shelf/shelf.py: X = rack width, Y = depth (0 = front face), Z = up.
+Axes as in ../common/rack.py: X = rack width, Y = depth (0 = front face), Z = up.
 Unlike the other mounts this prints the way it's used, floor on the bed, so the back wall and the round corners need no
 support. That's why the front has no bar across the top: it would be a 212 mm bridge.
 """
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "mac-mini-shelf"))
+sys.path.insert(1, str(Path(__file__).resolve().parent.parent / "common"))
 from build123d import *
-from shelf import (EAR_BLEND, EAR_T, EAR_THICK_W, FACE_R, HOLE_X, PANEL_GAP, PANEL_W, SLOT_H, SLOT_W, THICK_T, U,
-                   UNIT_HOLES, box)
+from rack import (EAR_BLEND, EAR_T, EAR_THICK_W, FACE_R, HOLE_X, PANEL_GAP, PANEL_W, SLOT_H, SLOT_W, THICK_T, U,
+                  UNIT_HOLES, box)
 
 UNITS = 2
 HEIGHT = UNITS * U - PANEL_GAP

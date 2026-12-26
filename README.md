@@ -1,104 +1,39 @@
 # homerack
 
-Printed parts for a 10-inch home rack.
+3D printed mounts for a 10-inch home rack, drawn in Python with [build123d](https://github.com/gumyr/build123d).
+
+| Mount | Height | Printed? | License |
+|---|---|---|---|
+| [mac-mini-shelf](mac-mini-shelf): one M4 Mac mini per shelf, with or without an SSD enclosure | 1.5U each, two in 3U | Yes, without the SSD | [CC BY-NC 4.0](mac-mini-shelf/LICENSE) |
+| [mac-mini-trio](mac-mini-trio): three M4 Mac minis on edge | 3U | Not yet | MIT or Apache 2.0 |
+| [hdhomerun](hdhomerun): an HDHomeRun Flex Duo | 1U | An earlier, looser version | [CC BY-NC 4.0](hdhomerun/LICENSE) |
+| [patch-panel](patch-panel): 9 UniFi Cat6A keystone couplers | 1U | Yes | MIT or Apache 2.0 |
+| [shelf-2u](shelf-2u): a plain shelf | 2U | Yes | MIT or Apache 2.0 |
+
+<p>
+<a href="mac-mini-shelf"><img src="mac-mini-shelf/docs/preview.png" width="98%" alt="Mac mini shelves, alone and stacked in 3U"></a>
+<a href="mac-mini-trio"><img src="mac-mini-trio/docs/preview.png" width="49%" alt="Three Mac minis on edge in 3U"></a>
+<a href="hdhomerun"><img src="hdhomerun/docs/preview.png" width="49%" alt="HDHomeRun mount"></a>
+<a href="patch-panel"><img src="patch-panel/docs/preview.png" width="49%" alt="Patch panel with couplers"></a>
+<a href="shelf-2u"><img src="shelf-2u/docs/preview.png" width="49%" alt="2U shelf"></a>
+</p>
 
 Ready-made print files (STL, STEP and sliced Bambu Studio 3MF) are on the
 [releases page](https://github.com/barm/homerack/releases).
 
-## [mac-mini-shelf](mac-mini-shelf)
-
-Two M4 Mac minis, each with a UGREEN D700 SSD enclosure, in 3U.
-
-![Preview](mac-mini-shelf/docs/preview.png)
-
-Remixed from [Printables 1154323](https://www.printables.com/model/1154323-mac-mini-m4-10-inch-rack-new-versions).
-Check that model's license before sharing any of this; the original file is not in this repo.
+All of them fit a rack measured at 221 mm between the rails. Everything but the 2U shelf prints front face down with no
+supports. [common](common) has the shared rack sizes, the slicing script and the stress solver.
 
 ```bash
-cd mac-mini-shelf
-uv run --python 3.12 --with build123d shelf.py     # STEP and STL files in out/
-uv run --python 3.12 --with build123d check.py     # fit checks
+cd patch-panel
+uv run --python 3.12 --with build123d patch_panel.py                  # STEP and STL files in out/
+uv run --python 3.12 ../common/slice.py out/patch-panel-print.stl     # sliced project; each README has its settings
 ```
 
-Print the `out/*-print.stl` files: they are already turned front face down. No supports, PETG, 3
-walls, 15% gyroid. Slow down between 107 and 127 mm for the flat span at the back of the Mac opening.
+## License
 
-`slice.py` builds a Bambu Studio project with those settings, for a P1S and generic PETG, and reports the grams and time. It needs
-`bambu-studio`, packaged for macOS in barm/nix-public:
-
-```bash
-uv run --python 3.12 slice.py out/duo-lower-ssd-print.stl
-```
-
-`--at X Y` moves the part right and back from the middle of the plate, in mm. Use a different spot each time so the plate
-wears evenly: 1U panels fit at `--at 0 -75`, `0 -25`, `0 25` and `0 75`.
-
-| File | What it is |
-|---|---|
-| `duo-lower-ssd`, `duo-upper-ssd` | the 1.5U pair; they differ only in their screw holes |
-| `duo-lower`, `duo-upper` | the same without the SSD |
-| `solo-ssd`, `solo` | the original height, with and without the SSD |
-| `replica` | the original redrawn, for comparison |
-
-The 1.5U ears are 4 mm thick with a 1 mm radius behind them, 220 mm wide in all, to fit a rack
-measured at 221 mm between the rails. Use washers, and screws about 1 mm longer than for the original.
-
-Load each Mac from above before mounting the shelf over it.
-
-## [mac-mini-trio](mac-mini-trio)
-
-Three M4 Mac minis standing on edge, side by side, in 3U. Not printed yet.
-
-![Preview](mac-mini-trio/docs/preview.png)
-
-```bash
-cd mac-mini-trio
-uv run --python 3.12 --with build123d trio.py                             # STEP and STL files in out/
-uv run --python 3.12 --with build123d check.py                            # fit checks
-uv run --python 3.12 ../mac-mini-shelf/slice.py out/trio-print.stl --walls 5 --solid 4 --band 131 133
-```
-
-Each Mac's underside faces left (seen from the front), onto an air gap fed by the slots in the panel. Its power button is at
-the top rear, reached from behind just under the top bar. Load the Macs from above before mounting anything over them. Use a
-screw at the top and the bottom of each side: the lower ones alone are not enough.
-
-The five walls and the solid panel matter: `fea.py` assumes they are solid. Before printing, measure a Mac's body without its
-foot. It is drawn as 43.5 mm thick, from the original mesh, and fits up to 44.2.
-
-## [network-mounts](network-mounts)
-
-1U mounts for an HDHomeRun Flex Duo and 9 UniFi Cat6A keystone couplers, as two separate panels. The couplers sit
-in a single row, centred over ports 1 to 8 of the switch below, with one more for its PoE input.
-
-![Preview](network-mounts/docs/preview.png)
-
-```bash
-cd network-mounts
-uv run --python 3.12 --with build123d network.py                          # STEP and STL files in out/
-uv run --python 3.12 --with build123d --with shapely check.py             # fit, lock and insertion checks
-uv run --python 3.12 ../mac-mini-shelf/slice.py out/patch-panel-print.stl --slow 0
-```
-
-`coupler-test` is one socket, for trying a coupler before printing the panel. The fit is confirmed in PETG on a P1S.
-
-## [shelf-2u](shelf-2u)
-
-A plain 2U shelf, 213 x 245 mm inside, boxed in at the sides and back. The front is open and level with the floor, so
-longer things can stick out: an iPad Pro 11 does by about 9 mm.
-
-![Preview](shelf-2u/docs/preview.png)
-
-```bash
-cd shelf-2u
-uv run --python 3.12 --with build123d open_shelf.py                       # STEP and STL files in out/
-uv run --python 3.12 --with build123d check.py                            # fit checks
-uv run --python 3.12 ../mac-mini-shelf/slice.py out/shelf-2u-print.stl --slow 0 --walls 6 --infill 10
-```
-
-It prints sitting on its floor, not face down like the others, so the back wall needs no support. It fills a P1S's plate:
-clean it to the edges. Use four screws a side. `--walls 6` makes the walls and ears solid. Don't lower it: hollow
-ears are much weaker.
-
-## Printing from the command line
-
-`p1s.py`, which sends sliced files to a Bambu P1S over the local network, is now in [barm/bambu](https://github.com/barm/bambu).
+- **[mac-mini-shelf](mac-mini-shelf) and [hdhomerun](hdhomerun):** [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/),
+  so no commercial use. They are remixed from
+  [Mac Mini M4 10 Inch Rack (New Versions!)](https://www.printables.com/model/1154323-mac-mini-m4-10-inch-rack-new-versions)
+  by [Sp3lllz](https://www.printables.com/@Sp3lllz_2847772), which has the same license. Their READMEs say what was changed.
+- **Everything else:** [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), whichever you prefer.

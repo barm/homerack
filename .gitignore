@@ -5,8 +5,10 @@ __pycache__/
 # generated: run shelf.py / fea.py
 mac-mini-shelf/out/
 mac-mini-shelf/fea/
-network-mounts/out/
-network-mounts/fea/
+hdhomerun/out/
+hdhomerun/fea/
+patch-panel/out/
+patch-panel/fea/
 shelf-2u/out/
 shelf-2u/fea/
 mac-mini-trio/out/

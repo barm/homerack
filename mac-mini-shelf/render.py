@@ -44,7 +44,7 @@ def main():
             p.add_mesh(m, color=c, smooth_shading=True, split_sharp_edges=True, feature_angle=30)
         p.camera_position = [pos, (0, 55, 32), (0, 0, 1)]
         p.reset_camera()
-        p.camera.zoom(1.25)
+        p.camera.zoom(1.0)
     (HERE / "docs").mkdir(exist_ok=True)
     p.screenshot(HERE / "docs" / "preview.png")
 
