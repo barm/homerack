@@ -2,10 +2,6 @@
 
     uv run --python 3.12 --with build123d tray.py
 
-The tray is the Mac shelf's cradle, remixed from "Mac Mini M4 10 Inch Rack (New Versions!)" by Sp3lllz, licensed
-CC BY-NC 4.0: https://www.printables.com/model/1154323-mac-mini-m4-10-inch-rack-new-versions
-So this folder has the same license.
-
 Axes as in ../common/rack.py: X = rack width, Y = depth (0 = front face, on the bed), Z = up; z = 0 is the panel's bottom edge.
 """
 import sys
@@ -13,10 +9,8 @@ from pathlib import Path
 
 from build123d import *
 
-for folder in ("mac-mini-duo", "common"):
-    sys.path.insert(1, str(Path(__file__).resolve().parent.parent / folder))
+sys.path.insert(1, str(Path(__file__).resolve().parent.parent / "common"))
 from rack import EAR_T, HOLE_X, PANEL_GAP, THICK_T, U, UNIT_HOLES, box, buttress, panel_1u, stadium_y  # noqa: E402,F401
-from duo import cradle  # noqa: E402
 
 HEIGHT = U - PANEL_GAP
 
@@ -35,7 +29,10 @@ def mount():
     p, x0 = panel_1u(), TRAY_X
     x1, xm, floor = x0 + TRAY_W, x0 + TRAY_W / 2, TRAY_Z + TRAY_T
     depth, top = TRAY_END + LIP + 3.7, floor + HDHR_H
-    t = Pos(0, 0, TRAY_Z + 2) * cradle(x0, x1, depth, 5, 2, (0, 0), top - TRAY_Z - 2)     # cradle() starts at z = -2
+    # a plain box, with its two rear corners and its outside edges rounded
+    t = box(x0, x1, 0, depth, TRAY_Z, top)
+    t = fillet([e for e in t.edges().filter_by(Axis.Z) if (e @ .5).Y > depth - .01], 5)
+    t = fillet([e for z in (0, -1) for e in t.edges().group_by(Axis.Z)[z] if (e @ .5).Y > .01], 2)
     px0, px1 = x0 + WALL, x1 - WALL
     plan = Polyline((px0, THICK_T), (px1, THICK_T), (px1, TRAY_END), (px1 - LIP, TRAY_END + LIP), (px1 - LIP, depth + 5),
                     (px0 + LIP, depth + 5), (px0 + LIP, TRAY_END + LIP), (px0, TRAY_END), close=True)

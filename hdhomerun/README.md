@@ -15,11 +15,8 @@ uv run --python 3.12 ../common/slice.py out/hdhomerun-print.stl --slow 0
 - **Weak spot:** don't lean on the back edge. In the stress model a 50 N press there is slightly over the limit. The device's own
   weight is fine, with a margin of about 20.
 
-## Credit and license
+The idea of a tray on a rack panel came from Sp3lllz's
+[Mac mini mount](https://www.printables.com/model/1154323-mac-mini-m4-10-inch-rack-new-versions), which
+[mac-mini-duo](../mac-mini-duo) is remixed from. This one is drawn from scratch.
 
-The tray is the [Mac mini shelf](../mac-mini-duo)'s cradle, which is remixed from
-[Mac Mini M4 10 Inch Rack (New Versions!)](https://www.printables.com/model/1154323-mac-mini-m4-10-inch-rack-new-versions)
-by [Sp3lllz](https://www.printables.com/@Sp3lllz_2847772), licensed
-[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). This folder has the [same license](LICENSE).
-
-**Changed from the original:** resized for the HDHomeRun, on a new 1U panel, with a front window, side slots and curved buttresses.
+[MIT](../LICENSE-MIT) or [Apache 2.0](../LICENSE-APACHE).
